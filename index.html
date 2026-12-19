@@ -2,263 +2,349 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PocketAdmin Pro</title>
-    <link rel="stylesheet" href="style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#07111f">
+<title>POCKETADMIN PRO</title>
+<link rel="stylesheet" href="style.css">
 </head>
 
 <body>
 
 <div class="layout">
 
-    <!-- SIDEBAR -->
-    <aside class="sidebar">
+<!-- SIDEBAR -->
+<aside class="sidebar">
 
-        <div class="brand">
-            <div class="logo">P</div>
+    <div class="brand">
+        <div class="logo">P</div>
+        <div>
+            <b>POCKETADMIN</b>
+            <small>ADVANCED CONTROL SYSTEM</small>
+        </div>
+    </div>
+
+    <div class="nav-title">MAIN MENU</div>
+
+    <button class="nav active" data-page="dashboard"
+    onclick="page('dashboard')">◈ Dashboard</button>
+
+    <button class="nav" data-page="storage"
+    onclick="page('storage')">▣ SD Card Explorer</button>
+
+    <button class="nav" data-page="laptop"
+    onclick="page('laptop')">▤ Laptop Manager</button>
+
+    <button class="nav" data-page="activity"
+    onclick="page('activity')">◷ Activity Terminal</button>
+
+    <div class="sidebar-foot">
+        HARDWARE STATUS
+        <small id="sideBluetooth">● Bluetooth Offline</small>
+        <small id="sideArduino">● Arduino Unknown</small>
+    </div>
+
+</aside>
+
+
+<!-- MAIN -->
+<main>
+
+<header>
+    <div>
+        <div class="kicker">SYSTEM / CONTROL CENTER</div>
+        <h1 id="heading">Dashboard</h1>
+    </div>
+
+    <div class="head-actions">
+        <span class="status off" id="status">
+            ● DISCONNECTED
+        </span>
+
+        <button class="primary" id="connect" onclick="connect()">
+            <span>↯</span> Connect HC-05
+        </button>
+    </div>
+</header>
+
+
+<!-- DASHBOARD -->
+<section class="page" id="dashboard">
+
+    <div class="hero">
+
+        <div class="hero-content">
+            <div class="kicker">POCKETADMIN / SYSTEM 01</div>
+
+            <h2>CONTROL<br><span>EVERYTHING.</span></h2>
+
+            <p>
+                Your personal hardware and computer management
+                interface. Connect, monitor and manage your devices
+                from one central dashboard.
+            </p>
+
+            <button class="primary" onclick="connect()">
+                ↯ Establish Connection
+            </button>
+        </div>
+
+        <div class="hero-graphic">
+            <div class="outer-ring">
+                <div class="inner-ring">
+                    <div class="core">PA</div>
+                </div>
+            </div>
+            <small>POCKET ADMIN SYSTEM</small>
+        </div>
+
+    </div>
+
+
+    <!-- STATUS CARDS -->
+    <div class="metrics">
+
+        <article>
+            <div class="metric-top">
+                <span>BLUETOOTH LINK</span>
+                <span class="dot"></span>
+            </div>
+            <strong id="linkValue">Offline</strong>
+            <small id="linkInfo">Waiting for connection</small>
+        </article>
+
+        <article>
+            <div class="metric-top">
+                <span>CONTROLLER</span>
+                <span>⌘</span>
+            </div>
+            <strong id="controllerValue">Unknown</strong>
+            <small>Arduino UNO R4</small>
+        </article>
+
+        <article>
+            <div class="metric-top">
+                <span>SD STORAGE</span>
+                <span>▣</span>
+            </div>
+            <strong id="sdValue">Unknown</strong>
+            <small>MicroSD interface</small>
+        </article>
+
+    </div>
+
+
+    <!-- QUICK COMMANDS -->
+    <div class="panel">
+
+        <div class="panel-head">
             <div>
-                <b>POCKETADMIN</b>
-                <small>PERSONAL CONTROL SYSTEM</small>
+                <div class="kicker">COMMAND INTERFACE</div>
+                <h3>Quick Operations</h3>
+            </div>
+            <span class="live-tag">● READY</span>
+        </div>
+
+        <div class="actions">
+
+            <button class="action" onclick="send('PING')">
+                <div class="action-icon">↯</div>
+                <b>Connection Test</b>
+                <small>Ping Arduino controller</small>
+            </button>
+
+            <button class="action" onclick="send('STATUS')">
+                <div class="action-icon">⌘</div>
+                <b>System Status</b>
+                <small>Check hardware connection</small>
+            </button>
+
+            <button class="action" onclick="page('storage')">
+                <div class="action-icon">▣</div>
+                <b>Explore SD</b>
+                <small>Browse storage files</small>
+            </button>
+
+        </div>
+
+    </div>
+
+
+    <!-- CONNECTION PANEL -->
+    <div class="panel">
+
+        <div class="kicker">HARDWARE NETWORK</div>
+        <h3>Connected Devices</h3>
+
+        <div class="device-row">
+            <div class="device-icon">⌁</div>
+            <div class="device-info">
+                <b>HC-05 Bluetooth Module</b>
+                <small>Bluetooth Serial · 9600 baud</small>
+            </div>
+            <span id="btDeviceStatus" class="device-status">OFFLINE</span>
+        </div>
+
+        <div class="device-row">
+            <div class="device-icon">▤</div>
+            <div class="device-info">
+                <b>Arduino UNO R4 Minima</b>
+                <small>Main hardware controller</small>
+            </div>
+            <span class="device-status" id="arduinoStatus">UNKNOWN</span>
+        </div>
+
+        <div class="device-row">
+            <div class="device-icon">▣</div>
+            <div class="device-info">
+                <b>MicroSD Storage</b>
+                <small>SPI storage interface</small>
+            </div>
+            <span class="device-status" id="sdStatus">UNKNOWN</span>
+        </div>
+
+    </div>
+
+</section>
+
+
+<!-- SD CARD -->
+<section class="page hidden" id="storage">
+
+    <div class="panel">
+
+        <div class="panel-head">
+            <div>
+                <div class="kicker">STORAGE / EXTERNAL</div>
+                <h3>SD Card Explorer</h3>
+                <p>Browse and manage files on the connected card.</p>
+            </div>
+
+            <button class="secondary" onclick="refresh()">
+                ↻ Refresh
+            </button>
+        </div>
+
+        <div class="storage-banner">
+            <div class="storage-icon">▣</div>
+            <div>
+                <b>MICROSD STORAGE</b>
+                <small id="storageConnection">Waiting for Arduino connection</small>
             </div>
         </div>
 
-        <div class="nav-title">WORKSPACE</div>
-
-        <button class="nav active" data-page="dashboard"
-            onclick="page('dashboard')">
-            ◈ Dashboard
-        </button>
-
-        <button class="nav" data-page="storage"
-            onclick="page('storage')">
-            ▣ SD Card Explorer
-        </button>
-
-        <button class="nav" data-page="activity"
-            onclick="page('activity')">
-            ◷ Activity Log
-        </button>
-
-        <div class="sidebar-foot">
-            HARDWARE CONNECTION
-            <small>● HC-05 Bluetooth</small>
-            <small>● Arduino UNO R4</small>
+        <div class="file-toolbar">
+            <span>FILE NAME</span>
+            <span>OPERATIONS</span>
         </div>
 
-    </aside>
+        <div class="files" id="files">
+            <div class="empty">
+                Connect your Arduino to view SD-card files.
+            </div>
+        </div>
+
+        <div class="upload-area">
+            <div class="upload-icon">↑</div>
+            <h3>Transfer files to SD card</h3>
+            <p>Select a file from your phone to upload.</p>
+
+            <button class="primary" onclick="chooseUpload()">
+                Select File
+            </button>
+        </div>
+
+    </div>
+
+</section>
 
 
-    <!-- MAIN CONTENT -->
-    <main>
+<!-- LAPTOP -->
+<section class="page hidden" id="laptop">
 
-        <header>
+    <div class="hero">
+        <div>
+            <div class="kicker">REMOTE COMPUTER MANAGEMENT</div>
+            <h2>LAPTOP<br><span>CONTROL.</span></h2>
+            <p>
+                Manage approved laptop files and view computer
+                information through the laptop-side agent.
+            </p>
+        </div>
+        <div class="orb">PC</div>
+    </div>
 
+    <div class="metrics">
+
+        <article>
+            <div class="metric-top"><span>CPU USAGE</span></div>
+            <strong id="cpuValue">--</strong>
+            <small>Waiting for laptop agent</small>
+        </article>
+
+        <article>
+            <div class="metric-top"><span>RAM USAGE</span></div>
+            <strong id="ramValue">--</strong>
+            <small>Waiting for laptop agent</small>
+        </article>
+
+        <article>
+            <div class="metric-top"><span>DISK SPACE</span></div>
+            <strong id="diskValue">--</strong>
+            <small>Waiting for laptop agent</small>
+        </article>
+
+    </div>
+
+    <div class="panel">
+        <div class="kicker">COMPUTER ACCESS</div>
+        <h3>Laptop File Manager</h3>
+        <p>
+            Laptop file browsing and transfers require a separate
+            authenticated Windows agent. They are not controlled
+            by the Arduino Bluetooth connection.
+        </p>
+        <div class="empty">Laptop agent not connected.</div>
+    </div>
+
+</section>
+
+
+<!-- ACTIVITY -->
+<section class="page hidden" id="activity">
+
+    <div class="panel">
+
+        <div class="panel-head">
             <div>
-                <div class="kicker">DEVICE MANAGEMENT / OVERVIEW</div>
-                <h1 id="heading">Dashboard</h1>
+                <div class="kicker">SYSTEM EVENTS</div>
+                <h3>Activity Terminal</h3>
             </div>
 
-            <div class="head-actions">
+            <button class="secondary"
+            onclick="document.getElementById('logs').innerHTML=''">
+                Clear Logs
+            </button>
+        </div>
 
-                <span class="status off" id="status">
-                    ● DISCONNECTED
-                </span>
+        <div class="logs" id="logs">
+            <div class="empty">Waiting for system activity...</div>
+        </div>
 
-                <button class="primary" id="connect"
-                    onclick="connect()">
-                    Connect HC-05
-                </button>
+    </div>
 
-            </div>
+</section>
 
-        </header>
 
+<footer>
+    POCKETADMIN PRO / ADVANCED CONTROL INTERFACE
+    <span class="right">VERSION 2.0</span>
+</footer>
 
-        <!-- DASHBOARD PAGE -->
-        <section class="page" id="dashboard">
-
-            <div class="hero">
-
-                <div>
-                    <div class="kicker">POCKETADMIN CONTROL CENTER</div>
-
-                    <h2>Your Personal Device Hub.</h2>
-
-                    <p>
-                        Manage your connected Arduino controller,
-                        explore SD-card storage and monitor hardware
-                        connection status from one interface.
-                    </p>
-                </div>
-
-                <div class="orb">PA</div>
-
-            </div>
-
-
-            <!-- METRICS -->
-            <div class="metrics">
-
-                <article>
-                    <small>BLUETOOTH LINK</small>
-                    <strong id="linkValue">Offline</strong>
-                    <span id="linkInfo">No serial connection</span>
-                </article>
-
-                <article>
-                    <small>CONTROLLER</small>
-                    <strong id="controllerValue">Unknown</strong>
-                    <span>Arduino UNO R4</span>
-                </article>
-
-                <article>
-                    <small>SD CARD</small>
-                    <strong id="sdValue">Unknown</strong>
-                    <span>Storage connection</span>
-                </article>
-
-            </div>
-
-
-            <!-- QUICK ACTIONS -->
-            <div class="panel">
-
-                <div class="panel-head">
-                    <div>
-                        <h3>Quick Actions</h3>
-                        <p>Control your connected hardware.</p>
-                    </div>
-                </div>
-
-                <div class="actions">
-
-                    <button class="action" onclick="send('PING')">
-                        <b>◉ Connection Test</b>
-                        <small>Check Arduino response</small>
-                    </button>
-
-                    <button class="action" onclick="send('STATUS')">
-                        <b>▤ Device Status</b>
-                        <small>Check controller and SD card</small>
-                    </button>
-
-                    <button class="action" onclick="page('storage')">
-                        <b>▣ Explore Storage</b>
-                        <small>Browse SD-card files</small>
-                    </button>
-
-                </div>
-
-            </div>
-
-
-            <div class="notice">
-
-                <b>HARDWARE INFORMATION</b>
-
-                <p>
-                    Your dashboard communicates with the Arduino
-                    through a serial connection. The HC-05 must be
-                    accessible to your browser for Bluetooth control.
-                </p>
-
-            </div>
-
-        </section>
-
-
-        <!-- SD CARD PAGE -->
-        <section class="page hidden" id="storage">
-
-            <div class="panel">
-
-                <div class="panel-head">
-
-                    <div>
-                        <h3>SD Card Explorer</h3>
-                        <p>Browse files stored on your SD card.</p>
-                    </div>
-
-                    <div>
-                        <button class="secondary"
-                            onclick="refresh()">
-                            ↻ Refresh
-                        </button>
-
-                        <button class="primary"
-                            onclick="chooseUpload()">
-                            ↑ Upload File
-                        </button>
-                    </div>
-
-                </div>
-
-                <div class="files" id="files">
-
-                    <div class="empty">
-                        Connect your Arduino and refresh to view files.
-                    </div>
-
-                </div>
-
-            </div>
-
-            <div class="notice">
-
-                <b>FILE TRANSFER INFORMATION</b>
-
-                <p>
-                    File listing is supported by the current Arduino
-                    firmware. Actual file uploads and downloads require
-                    the matching binary-transfer firmware and protocol.
-                </p>
-
-            </div>
-
-        </section>
-
-
-        <!-- ACTIVITY PAGE -->
-        <section class="page hidden" id="activity">
-
-            <div class="panel">
-
-                <div class="panel-head">
-
-                    <div>
-                        <h3>Activity Log</h3>
-                        <p>Recent dashboard and hardware events.</p>
-                    </div>
-
-                </div>
-
-                <div class="logs" id="logs">
-
-                    <div class="empty">
-                        No activity recorded yet.
-                    </div>
-
-                </div>
-
-            </div>
-
-        </section>
-
-
-        <footer>
-            POCKETADMIN PRO · PERSONAL DEVICE MANAGEMENT
-            <span class="right">VERSION 1.0</span>
-        </footer>
-
-    </main>
-
+</main>
 </div>
 
-
-<!-- JAVASCRIPT -->
 <script src="script.js"></script>
 
 </body>
 </html>
-
