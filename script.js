@@ -7,14 +7,19 @@ let writer = null;
 let connected = false;
 let buffer = "";
 let files = [];
-let pendingDownload = null;
+let receiving = false;
+
+// ===============================
+// ACTIVITY LOG
+// ===============================
 
 function log(message) {
     const box = $("logs");
-
     if (!box) return;
 
-    if (box.querySelector(".empty")) box.innerHTML = "";
+    if (box.querySelector(".empty")) {
+        box.innerHTML = "";
+    }
 
     const row = document.createElement("div");
     row.className = "log";
@@ -26,72 +31,122 @@ function log(message) {
     box.prepend(row);
 }
 
+// ===============================
+// CONNECTION STATUS
+// ===============================
+
+function updateText(id, value) {
+    const element = $(id);
+    if (element) element.textContent = value;
+}
+
 function state(value) {
     connected = value;
 
-    $("status").textContent = value
-        ? "● CONNECTED"
-        : "● DISCONNECTED";
+    updateText("status",
+        value ? "● CONNECTED" : "● DISCONNECTED");
 
-    $("status").className = "status " + (value ? "on" : "off");
+    $("status").className =
+        "status " + (value ? "on" : "off");
 
-    $("connect").textContent = value
-        ? "Disconnect"
-        : "Connect HC-05";
+    updateText("connect",
+        value ? "Disconnect" : "↯ Connect HC-05");
 
-    $("linkValue").textContent = value ? "Online" : "Offline";
-    $("linkInfo").textContent = value
-        ? "Serial connection active"
-        : "No serial connection";
+    updateText("linkValue", value ? "Online" : "Offline");
 
-    $("controllerValue").textContent = value ? "Arduino" : "Unknown";
+    updateText("linkInfo",
+        value ? "Serial connection active" : "Waiting for connection");
+
+    updateText("controllerValue", value ? "Connected" : "Unknown");
+
+    updateText("sideBluetooth",
+        value ? "● Bluetooth Online" : "● Bluetooth Offline");
+
+    updateText("btDeviceStatus",
+        value ? "CONNECTED" : "OFFLINE");
+
+    updateText("sideArduino",
+        value ? "● Arduino Connected" : "● Arduino Unknown");
 }
 
-async function connect() {
-    if (connected) {
-        try {
-            if (reader) await reader.cancel();
-            if (writer) writer.releaseLock();
-            if (reader) reader.releaseLock();
-            if (port) await port.close();
-        } catch (e) {
-            log("Disconnect warning: " + e.message);
-        }
+// ===============================
+// BLUETOOTH CONNECT
+// ===============================
 
-        port = reader = writer = null;
-        state(false);
-        log("Disconnected");
+async function connect() {
+
+    if (connected) {
+        await disconnect();
         return;
     }
 
     if (!("serial" in navigator)) {
-        alert("Web Serial is unavailable in this browser.");
+        alert(
+            "Web Serial is unavailable. " +
+            "Android Chrome generally cannot directly access HC-05 Bluetooth Classic SPP."
+        );
         log("Web Serial unsupported");
         return;
     }
 
     try {
         port = await navigator.serial.requestPort();
-        await port.open({ baudRate: 9600 });
+
+        await port.open({
+            baudRate: 9600
+        });
 
         writer = port.writable.getWriter();
         reader = port.readable.getReader();
 
         state(true);
-        log("Bluetooth serial connection opened");
+        log("HC-05 serial connection established");
 
         readLoop();
-        await send("PING");
 
-    } catch (e) {
-        log("Connection failed: " + e.message);
-        alert(e.message);
+        await send("PING");
+        await send("STATUS");
+
+    } catch (error) {
+        log("Connection error: " + error.message);
+        alert(error.message);
     }
 }
 
+// ===============================
+// DISCONNECT
+// ===============================
+
+async function disconnect() {
+
+    connected = false;
+
+    try {
+        if (reader) await reader.cancel();
+        if (writer) writer.releaseLock();
+        if (reader) reader.releaseLock();
+        if (port) await port.close();
+    } catch (error) {
+        log("Disconnect: " + error.message);
+    }
+
+    reader = null;
+    writer = null;
+    port = null;
+    buffer = "";
+
+    state(false);
+    log("Bluetooth disconnected");
+}
+
+// ===============================
+// SEND COMMAND
+// ===============================
+
 async function send(command) {
-    if (!writer) {
-        alert("Connect first");
+
+    if (!connected || !writer) {
+        alert("Connect HC-05 first");
         return;
     }
 
@@ -100,67 +155,105 @@ async function send(command) {
             new TextEncoder().encode(command + "\n")
         );
 
-        log("Sent: " + command);
+        log("COMMAND > " + command);
 
-    } catch (e) {
-        log("Send failed: " + e.message);
+    } catch (error) {
+        log("Send error: " + error.message);
     }
 }
 
+// ===============================
+// RECEIVE DATA
+// ===============================
+
 async function readLoop() {
+
     const decoder = new TextDecoder();
 
     try {
+
         while (connected && reader) {
-            const { value, done } = await reader.read();
 
-            if (done) break;
+            const result = await reader.read();
 
-            if (value) {
-                buffer += decoder.decode(value, { stream: true });
+            if (result.done) break;
+
+            if (result.value) {
+
+                buffer += decoder.decode(
+                    result.value,
+                    { stream: true }
+                );
 
                 let position;
 
-                while ((position = buffer.indexOf("\n")) >= 0) {
+                while ((position = buffer.indexOf("\n")) !== -1) {
+
                     const line = buffer.slice(0, position).trim();
+
                     buffer = buffer.slice(position + 1);
 
-                    if (line) handleLine(line);
+                    if (line) {
+                        handleLine(line);
+                    }
                 }
             }
         }
-    } catch (e) {
-        if (connected) log("Read error: " + e.message);
+
+    } catch (error) {
+
+        if (connected) {
+            log("Receive error: " + error.message);
+            state(false);
+        }
     }
 }
 
+// ===============================
+// PROCESS ARDUINO RESPONSES
+// ===============================
+
 function handleLine(line) {
-    log("Device: " + line);
+
+    log("DEVICE > " + line);
 
     if (line === "PONG") {
-        $("linkInfo").textContent = "Arduino responded";
-    }
-
-    if (line.startsWith("STATUS|")) {
-        $("controllerValue").textContent = "Online";
-        $("sdValue").textContent =
-            line.includes("SD=OK") ? "Available" : "Unavailable";
+        updateText("linkInfo", "Arduino responded");
     }
 
     if (line === "SD_OK") {
-        $("sdValue").textContent = "Available";
+        updateText("sdValue", "Available");
+        updateText("sdStatus", "READY");
+        updateText("storageConnection", "SD card detected");
     }
 
     if (line === "SD_ERROR") {
-        $("sdValue").textContent = "Unavailable";
+        updateText("sdValue", "Unavailable");
+        updateText("sdStatus", "ERROR");
+        updateText("storageConnection", "SD card unavailable");
+    }
+
+    if (line.startsWith("STATUS|")) {
+
+        updateText("controllerValue", "Online");
+        updateText("arduinoStatus", "ONLINE");
+
+        if (line.includes("SD=OK")) {
+            updateText("sdValue", "Available");
+            updateText("sdStatus", "READY");
+        } else {
+            updateText("sdValue", "Unavailable");
+            updateText("sdStatus", "ERROR");
+        }
     }
 
     if (line.startsWith("FILE|")) {
+
         const parts = line.split("|");
 
         const file = {
-            name: parts[1],
-            type: parts[2]
+            name: parts[1] || "Unknown",
+            type: parts[2] || "FILE"
         };
 
         files.push(file);
@@ -168,19 +261,28 @@ function handleLine(line) {
     }
 
     if (line === "LIST_DONE") {
-        log("SD-card listing complete");
+        log("SD-card listing completed: " + files.length + " entries");
     }
 
-    if (line.startsWith("FILE_SIZE|")) {
-        log("File size received: " + line.split("|")[1] + " bytes");
+    if (line === "LIST_ERROR") {
+        log("Unable to read SD card");
+    }
+
+    if (line === "UPLOAD_COMPLETE") {
+        log("SD upload completed");
     }
 
     if (line === "FILE_END") {
-        log("File transfer finished");
+        log("SD download completed");
     }
 }
 
+// ===============================
+// SD FILE DISPLAY
+// ===============================
+
 function displayFile(file) {
+
     const box = $("files");
 
     if (box.querySelector(".empty")) {
@@ -192,7 +294,8 @@ function displayFile(file) {
 
     const icon = document.createElement("div");
     icon.className = "file-icon";
-    icon.textContent = file.type === "DIR" ? "▰" : "▤";
+    icon.textContent =
+        file.type === "DIR" ? "▰" : "▤";
 
     const name = document.createElement("b");
     name.textContent = file.name;
@@ -200,59 +303,78 @@ function displayFile(file) {
     row.append(icon, name);
 
     if (file.type !== "DIR") {
-        const download = document.createElement("button");
-        download.className = "secondary";
-        download.textContent = "Download";
 
-        download.onclick = () => {
-            downloadFile(file.name);
-        };
+        const button = document.createElement("button");
 
-        row.append(download);
+        button.className = "secondary";
+        button.textContent = "Download";
+
+        button.onclick = () => downloadFile(file.name);
+
+        row.append(button);
     }
 
     box.append(row);
 }
 
+// ===============================
+// REFRESH SD CARD
+// ===============================
+
 function refresh() {
+
     if (!connected) {
-        alert("Connect the Arduino first");
+        alert("Connect Arduino first");
         return;
     }
 
     files = [];
+
     $("files").innerHTML = "";
+
+    log("Refreshing SD card");
+
     send("LIST");
 }
 
+// ===============================
+// FILE DOWNLOAD REQUEST
+// ===============================
+
 function downloadFile(filename) {
+
     if (!connected) {
-        alert("Connect the Arduino first");
+        alert("Connect Arduino first");
         return;
     }
 
-    log("Requested download: " + filename);
+    log("Download requested: " + filename);
+
     send("GET|" + filename);
 
-    alert("Download protocol is not yet implemented on the Arduino.");
+    alert(
+        "The current Arduino firmware does not yet implement " +
+        "binary file downloading."
+    );
 }
 
-function uploadFile(file) {
+// ===============================
+// FILE UPLOAD SELECTION
+// ===============================
+
+function chooseUpload() {
+
     if (!connected) {
-        alert("Connect the Arduino first");
+        alert("Connect Arduino first");
         return;
     }
 
-    log("Selected upload: " + file.name);
-
-    alert("Upload protocol is not yet implemented on the Arduino.");
-}
-
-function chooseUpload() {
     let picker = $("uploadPicker");
 
     if (!picker) {
+
         picker = document.createElement("input");
+
         picker.type = "file";
         picker.id = "uploadPicker";
         picker.hidden = true;
@@ -260,35 +382,78 @@ function chooseUpload() {
         document.body.appendChild(picker);
 
         picker.addEventListener("change", () => {
-            if (picker.files.length) {
+
+            if (picker.files.length > 0) {
                 uploadFile(picker.files[0]);
             }
+
         });
     }
 
+    picker.value = "";
     picker.click();
 }
 
+function uploadFile(file) {
+
+    if (!connected) return;
+
+    log("Upload selected: " + file.name);
+
+    alert(
+        "File selected. Actual SD-card upload requires " +
+        "the matching Arduino transfer firmware."
+    );
+}
+
+// ===============================
+// PAGE NAVIGATION
+// ===============================
+
 function page(name) {
+
     document.querySelectorAll(".page").forEach(element => {
         element.classList.add("hidden");
     });
 
-    $(name).classList.remove("hidden");
+    const selected = $(name);
+
+    if (selected) {
+        selected.classList.remove("hidden");
+    }
 
     document.querySelectorAll(".nav").forEach(element => {
+
         element.classList.toggle(
             "active",
             element.dataset.page === name
         );
+
     });
 
-    $("heading").textContent =
-        name === "storage" ? "SD Card Explorer" :
-        name === "activity" ? "Activity Log" :
-        "Dashboard";
+    const headings = {
+        dashboard: "Dashboard",
+        storage: "SD Card Explorer",
+        laptop: "Laptop Manager",
+        activity: "Activity Terminal"
+    };
+
+    updateText("heading", headings[name] || "Dashboard");
 
     if (name === "storage" && connected) {
         refresh();
     }
 }
+
+// ===============================
+// STARTUP
+// ===============================
+
+window.addEventListener("load", () => {
+
+    state(false);
+
+    log("PocketAdmin Pro initialized");
+    log("Waiting for HC-05 connection");
+
+});
