@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#08111f">
+  <title>PocketAdmin Pro</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand"><span class="logo">P</span><div><b>POCKETADMIN</b><small>PRO DEVICE CONSOLE</small></div></div>
+    <p class="nav-title">WORKSPACE</p>
+    <button class="nav active" data-page="dashboard">▦ &nbsp; Dashboard</button>
+    <button class="nav" data-page="storage">▤ &nbsp; SD Card Explorer</button>
+    <button class="nav" data-page="activity">◷ &nbsp; Activity Log</button>
+    <div class="sidebar-foot">● &nbsp; LOCAL DEVICE LINK<small>Arduino serial control</small></div>
+  </aside>
+  <main>
+    <header><div><small class="kicker">PERSONAL DEVICE MANAGEMENT</small><h1 id="heading">Dashboard</h1></div>
+      <div class="head-actions"><span id="status" class="status off">● DISCONNECTED</span><button id="connect" class="primary">Connect HC-05</button></div>
+    </header>
+    <section id="dashboard" class="page">
+      <div class="hero"><div><small class="kicker">POCKET CONSOLE / READY</small><h2>Your device at a glance.</h2><p>Connect to your Arduino serial device to test the link and browse the microSD card.</p></div><div class="orb">PA</div></div>
+      <div class="metrics">
+        <article><small>CONNECTION</small><strong id="linkValue">Offline</strong><span id="linkInfo">No serial connection</span></article>
+        <article><small>CONTROLLER</small><strong id="controllerValue">Unknown</strong><span>Arduino serial endpoint</span></article>
+        <article><small>SD CARD</small><strong id="sdValue">Not checked</strong><span id="sdInfo">Refresh storage after connecting</span></article>
+      </div>
+      <div class="panel"><div class="panel-head"><div><h3>Quick actions</h3><p>Send commands to the connected Arduino.</p></div></div>
+        <div class="actions"><button class="action" id="ping"><b>⌁ &nbsp; Test connection</b><small>Send PING</small></button><button class="action" id="deviceStatus"><b>◈ &nbsp; Device status</b><small>Send STATUS</small></button><button class="action" id="openStorage"><b>▤ &nbsp; Browse SD card</b><small>Send LIST</small></button></div>
+      </div>
+      <div class="notice"><b>Browser compatibility</b><p>GitHub Pages hosts this dashboard, but it does not add Bluetooth support to the browser. The page uses Web Serial, which is generally supported by desktop Chromium browsers, not standard Android Chrome. HC-05 is Bluetooth Classic SPP, not BLE. Pairing it with your phone does not guarantee that a phone browser can open it.</p></div>
+    </section>
+    <section id="storage" class="page hidden">
+      <div class="panel"><div class="panel-head"><div><h3>SD Card Explorer</h3><p>Files reported by the Arduino microSD reader.</p></div><button id="refresh" class="secondary">↻ Refresh</button></div>
+        <div id="files" class="files"><div class="empty">Connect your Arduino, then refresh to list card files.</div></div>
+        <div class="notice"><b>Prototype limitation</b><p>This starter lists filenames only. File download/upload and PC file management are not implemented yet.</p></div>
+      </div>
+    </section>
+    <section id="activity" class="page hidden"><div class="panel"><div class="panel-head"><div><h3>Activity log</h3><p>Recent commands and device responses.</p></div><button id="clear" class="secondary">Clear</button></div><div id="logs" class="logs"><div class="empty">No activity yet.</div></div></div></section>
+    <footer>POCKETADMIN PRO <span>•</span> GITHUB PAGES BUILD <span class="right">VERSION 1.0</span></footer>
+  </main>
+</div>
+<script src="script.js"></script>
+</body></html>
