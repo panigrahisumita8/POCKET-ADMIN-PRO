@@ -1,459 +1,169 @@
 
-const $ = id => document.getElementById(id);
+const pages = {
+  dashboard: "Dashboard",
+  keyboard: "Keyboard Control",
+  mouse: "Mouse Control",
+  media: "Media Control",
+  windows: "Windows Control",
+  terminal: "Command Terminal"
+};
 
-let port = null;
-let reader = null;
-let writer = null;
-let connected = false;
-let buffer = "";
-let files = [];
-let receiving = false;
+const terminalOutput = document.getElementById("terminalOutput");
+const recentLogs = document.getElementById("recentLogs");
+const toast = document.getElementById("toast");
 
-// ===============================
-// ACTIVITY LOG
-// ===============================
+let toastTimer;
 
-function log(message) {
-    const box = $("logs");
-    if (!box) return;
+function log(message, type = "") {
+  const time = new Date().toLocaleTimeString();
 
-    if (box.querySelector(".empty")) {
-        box.innerHTML = "";
-    }
+  const line = document.createElement("div");
+  line.textContent = `[${time}] ${message}`;
 
-    const row = document.createElement("div");
-    row.className = "log";
+  if (type) line.className = type;
 
-    const time = document.createElement("time");
-    time.textContent = new Date().toLocaleTimeString();
+  terminalOutput.appendChild(line);
+  terminalOutput.scrollTop = terminalOutput.scrollHeight;
 
-    row.append(time, document.createTextNode(message));
-    box.prepend(row);
+  const recent = document.createElement("div");
+  recent.textContent = message;
+  if (type) recent.className = type;
+
+  recentLogs.prepend(recent);
+
+  while (recentLogs.children.length > 5) {
+    recentLogs.lastElementChild.remove();
+  }
 }
 
-// ===============================
-// CONNECTION STATUS
-// ===============================
+function showToast(message) {
+  toast.textContent = message;
+  toast.classList.add("show");
 
-function updateText(id, value) {
-    const element = $(id);
-    if (element) element.textContent = value;
+  clearTimeout(toastTimer);
+
+  toastTimer = setTimeout(() => {
+    toast.classList.remove("show");
+  }, 3000);
 }
 
-function state(value) {
-    connected = value;
-
-    updateText("status",
-        value ? "● CONNECTED" : "● DISCONNECTED");
-
-    $("status").className =
-        "status " + (value ? "on" : "off");
-
-    updateText("connect",
-        value ? "Disconnect" : "↯ Connect HC-05");
-
-    updateText("linkValue", value ? "Online" : "Offline");
-
-    updateText("linkInfo",
-        value ? "Serial connection active" : "Waiting for connection");
-
-    updateText("controllerValue", value ? "Connected" : "Unknown");
-
-    updateText("sideBluetooth",
-        value ? "● Bluetooth Online" : "● Bluetooth Offline");
-
-    updateText("btDeviceStatus",
-        value ? "CONNECTED" : "OFFLINE");
-
-    updateText("sideArduino",
-        value ? "● Arduino Connected" : "● Arduino Unknown");
-}
-
-// ===============================
-// BLUETOOTH CONNECT
-// ===============================
-
-async function connect() {
-
-    if (connected) {
-        await disconnect();
-        return;
-    }
-
-    if (!("serial" in navigator)) {
-        alert(
-            "Web Serial is unavailable. " +
-            "Android Chrome generally cannot directly access HC-05 Bluetooth Classic SPP."
-        );
-        log("Web Serial unsupported");
-        return;
-    }
-
-    try {
-        port = await navigator.serial.requestPort();
-
-        await port.open({
-            baudRate: 9600
-        });
-
-        writer = port.writable.getWriter();
-        reader = port.readable.getReader();
-
-        state(true);
-        log("HC-05 serial connection established");
-
-        readLoop();
-
-        await send("PING");
-        await send("STATUS");
-
-    } catch (error) {
-        log("Connection error: " + error.message);
-        alert(error.message);
-    }
-}
-
-// ===============================
-// DISCONNECT
-// ===============================
-
-async function disconnect() {
-
-    connected = false;
-
-    try {
-        if (reader) await reader.cancel();
-        if (writer) writer.releaseLock();
-        if (reader) reader.releaseLock();
-        if (port) await port.close();
-    } catch (error) {
-        log("Disconnect: " + error.message);
-    }
-
-    reader = null;
-    writer = null;
-    port = null;
-    buffer = "";
-
-    state(false);
-    log("Bluetooth disconnected");
-}
-
-// ===============================
-// SEND COMMAND
-// ===============================
-
-async function send(command) {
-
-    if (!connected || !writer) {
-        alert("Connect HC-05 first");
-        return;
-    }
-
-    try {
-        await writer.write(
-            new TextEncoder().encode(command + "\n")
-        );
-
-        log("COMMAND > " + command);
-
-    } catch (error) {
-        log("Send error: " + error.message);
-    }
-}
-
-// ===============================
-// RECEIVE DATA
-// ===============================
-
-async function readLoop() {
-
-    const decoder = new TextDecoder();
-
-    try {
-
-        while (connected && reader) {
-
-            const result = await reader.read();
-
-            if (result.done) break;
-
-            if (result.value) {
-
-                buffer += decoder.decode(
-                    result.value,
-                    { stream: true }
-                );
-
-                let position;
-
-                while ((position = buffer.indexOf("\n")) !== -1) {
-
-                    const line = buffer.slice(0, position).trim();
-
-                    buffer = buffer.slice(position + 1);
-
-                    if (line) {
-                        handleLine(line);
-                    }
-                }
-            }
-        }
-
-    } catch (error) {
-
-        if (connected) {
-            log("Receive error: " + error.message);
-            state(false);
-        }
-    }
-}
-
-// ===============================
-// PROCESS ARDUINO RESPONSES
-// ===============================
-
-function handleLine(line) {
-
-    log("DEVICE > " + line);
-
-    if (line === "PONG") {
-        updateText("linkInfo", "Arduino responded");
-    }
-
-    if (line === "SD_OK") {
-        updateText("sdValue", "Available");
-        updateText("sdStatus", "READY");
-        updateText("storageConnection", "SD card detected");
-    }
-
-    if (line === "SD_ERROR") {
-        updateText("sdValue", "Unavailable");
-        updateText("sdStatus", "ERROR");
-        updateText("storageConnection", "SD card unavailable");
-    }
-
-    if (line.startsWith("STATUS|")) {
-
-        updateText("controllerValue", "Online");
-        updateText("arduinoStatus", "ONLINE");
-
-        if (line.includes("SD=OK")) {
-            updateText("sdValue", "Available");
-            updateText("sdStatus", "READY");
-        } else {
-            updateText("sdValue", "Unavailable");
-            updateText("sdStatus", "ERROR");
-        }
-    }
-
-    if (line.startsWith("FILE|")) {
-
-        const parts = line.split("|");
-
-        const file = {
-            name: parts[1] || "Unknown",
-            type: parts[2] || "FILE"
-        };
-
-        files.push(file);
-        displayFile(file);
-    }
-
-    if (line === "LIST_DONE") {
-        log("SD-card listing completed: " + files.length + " entries");
-    }
-
-    if (line === "LIST_ERROR") {
-        log("Unable to read SD card");
-    }
-
-    if (line === "UPLOAD_COMPLETE") {
-        log("SD upload completed");
-    }
-
-    if (line === "FILE_END") {
-        log("SD download completed");
-    }
-}
-
-// ===============================
-// SD FILE DISPLAY
-// ===============================
-
-function displayFile(file) {
-
-    const box = $("files");
-
-    if (box.querySelector(".empty")) {
-        box.innerHTML = "";
-    }
-
-    const row = document.createElement("div");
-    row.className = "file";
-
-    const icon = document.createElement("div");
-    icon.className = "file-icon";
-    icon.textContent =
-        file.type === "DIR" ? "▰" : "▤";
-
-    const name = document.createElement("b");
-    name.textContent = file.name;
-
-    row.append(icon, name);
-
-    if (file.type !== "DIR") {
-
-        const button = document.createElement("button");
-
-        button.className = "secondary";
-        button.textContent = "Download";
-
-        button.onclick = () => downloadFile(file.name);
-
-        row.append(button);
-    }
-
-    box.append(row);
-}
-
-// ===============================
-// REFRESH SD CARD
-// ===============================
-
-function refresh() {
-
-    if (!connected) {
-        alert("Connect Arduino first");
-        return;
-    }
-
-    files = [];
-
-    $("files").innerHTML = "";
-
-    log("Refreshing SD card");
-
-    send("LIST");
-}
-
-// ===============================
-// FILE DOWNLOAD REQUEST
-// ===============================
-
-function downloadFile(filename) {
-
-    if (!connected) {
-        alert("Connect Arduino first");
-        return;
-    }
-
-    log("Download requested: " + filename);
-
-    send("GET|" + filename);
-
-    alert(
-        "The current Arduino firmware does not yet implement " +
-        "binary file downloading."
-    );
-}
-
-// ===============================
-// FILE UPLOAD SELECTION
-// ===============================
-
-function chooseUpload() {
-
-    if (!connected) {
-        alert("Connect Arduino first");
-        return;
-    }
-
-    let picker = $("uploadPicker");
-
-    if (!picker) {
-
-        picker = document.createElement("input");
-
-        picker.type = "file";
-        picker.id = "uploadPicker";
-        picker.hidden = true;
-
-        document.body.appendChild(picker);
-
-        picker.addEventListener("change", () => {
-
-            if (picker.files.length > 0) {
-                uploadFile(picker.files[0]);
-            }
-
-        });
-    }
-
-    picker.value = "";
-    picker.click();
-}
-
-function uploadFile(file) {
-
-    if (!connected) return;
-
-    log("Upload selected: " + file.name);
-
-    alert(
-        "File selected. Actual SD-card upload requires " +
-        "the matching Arduino transfer firmware."
-    );
-}
-
-// ===============================
 // PAGE NAVIGATION
-// ===============================
 
-function page(name) {
+document.querySelectorAll(".nav").forEach(button => {
+  button.addEventListener("click", () => {
+    const target = button.dataset.page;
 
-    document.querySelectorAll(".page").forEach(element => {
-        element.classList.add("hidden");
+    document.querySelectorAll(".nav").forEach(nav => {
+      nav.classList.remove("active");
     });
 
-    const selected = $(name);
-
-    if (selected) {
-        selected.classList.remove("hidden");
-    }
-
-    document.querySelectorAll(".nav").forEach(element => {
-
-        element.classList.toggle(
-            "active",
-            element.dataset.page === name
-        );
-
+    document.querySelectorAll(".page").forEach(page => {
+      page.classList.remove("active");
     });
 
-    const headings = {
-        dashboard: "Dashboard",
-        storage: "SD Card Explorer",
-        laptop: "Laptop Manager",
-        activity: "Activity Terminal"
-    };
+    button.classList.add("active");
+    document.getElementById(target).classList.add("active");
 
-    updateText("heading", headings[name] || "Dashboard");
+    document.getElementById("pageTitle").textContent = pages[target];
+    document.getElementById("currentPage").textContent =
+      pages[target].toUpperCase();
 
-    if (name === "storage" && connected) {
-        refresh();
-    }
+    log(`Opened ${pages[target]} page.`);
+  });
+});
+
+// CONNECTION
+
+document.getElementById("connectBtn").addEventListener("click", () => {
+  showToast(
+    "HC-05 uses Bluetooth Classic SPP, which this Android browser cannot access directly."
+  );
+
+  log(
+    "Connection unavailable: HC-05 Bluetooth Classic is not accessible through this browser.",
+    "terminal-warning"
+  );
+});
+
+// COMMAND INTERFACE
+
+function sendCommand(command) {
+  log(`Command requested: ${command}`, "terminal-warning");
+
+  showToast(
+    "Command not sent. A compatible Bluetooth connection is required."
+  );
 }
 
-// ===============================
-// STARTUP
-// ===============================
-
-window.addEventListener("load", () => {
-
-    state(false);
-
-    log("PocketAdmin Pro initialized");
-    log("Waiting for HC-05 connection");
-
+document.querySelectorAll("[data-command]").forEach(button => {
+  button.addEventListener("click", () => {
+    sendCommand(button.dataset.command);
+  });
 });
+
+// TEXT INPUT
+
+document.getElementById("typeBtn").addEventListener("click", () => {
+  const text = document.getElementById("typingText").value;
+
+  if (!text.trim()) {
+    showToast("Enter some text first.");
+    return;
+  }
+
+  log("Text input prepared. No laptop connection available.");
+  showToast("Text is not sent because Bluetooth is unavailable.");
+});
+
+// MOUSE SPEED
+
+document.getElementById("mouseSpeed").addEventListener("input", event => {
+  document.getElementById("speedValue").textContent = event.target.value;
+});
+
+// TERMINAL
+
+function terminalCommand() {
+  const input = document.getElementById("terminalInput");
+  const command = input.value.trim();
+
+  if (!command) return;
+
+  log(`Local interface input: ${command}`);
+  input.value = "";
+
+  const supported = ["help", "status", "clear"];
+
+  if (command.toLowerCase() === "help") {
+    log("Available interface commands: help, status, clear");
+  } else if (command.toLowerCase() === "status") {
+    log("Dashboard: ONLINE | HC-05 bridge: UNAVAILABLE");
+  } else if (command.toLowerCase() === "clear") {
+    terminalOutput.innerHTML = "";
+  } else {
+    log("Unknown local interface command.", "terminal-warning");
+  }
+}
+
+document.getElementById("terminalSend").addEventListener(
+  "click",
+  terminalCommand
+);
+
+document.getElementById("terminalInput").addEventListener(
+  "keydown",
+  event => {
+    if (event.key === "Enter") terminalCommand();
+  }
+);
+
+document.getElementById("clearLogs").addEventListener("click", () => {
+  terminalOutput.innerHTML = "";
+  log("Terminal cleared.");
+});
+
+// INITIALIZATION
+
+log("PocketAdmin Pro X interface loaded.");
+log("Arduino UNO R4 Minima profile selected.");
+log("HC-05 browser bridge: unavailable.", "terminal-warning");
