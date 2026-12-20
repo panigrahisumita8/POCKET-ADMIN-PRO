@@ -13,13 +13,18 @@ const recentLogs = document.getElementById("recentLogs");
 const toast = document.getElementById("toast");
 
 let toastTimer;
+let port = null;
+let writer = null;
+let reader = null;
+let readLoopRunning = false;
+
+// LOGGING
 
 function log(message, type = "") {
   const time = new Date().toLocaleTimeString();
 
   const line = document.createElement("div");
   line.textContent = `[${time}] ${message}`;
-
   if (type) line.className = type;
 
   terminalOutput.appendChild(line);
@@ -47,19 +52,35 @@ function showToast(message) {
   }, 3000);
 }
 
+// CONNECTION STATUS
+
+function updateConnectionStatus(connected) {
+  const button = document.getElementById("connectBtn");
+
+  if (button) {
+    button.textContent = connected ? "Disconnect" : "Connect Bluetooth";
+  }
+
+  const status = document.getElementById("connectionStatus");
+
+  if (status) {
+    status.textContent = connected ? "CONNECTED" : "DISCONNECTED";
+  }
+}
+
 // PAGE NAVIGATION
 
 document.querySelectorAll(".nav").forEach(button => {
   button.addEventListener("click", () => {
     const target = button.dataset.page;
 
-    document.querySelectorAll(".nav").forEach(nav => {
-      nav.classList.remove("active");
-    });
+    document.querySelectorAll(".nav").forEach(nav =>
+      nav.classList.remove("active")
+    );
 
-    document.querySelectorAll(".page").forEach(page => {
-      page.classList.remove("active");
-    });
+    document.querySelectorAll(".page").forEach(page =>
+      page.classList.remove("active")
+    );
 
     button.classList.add("active");
     document.getElementById(target).classList.add("active");
@@ -72,28 +93,134 @@ document.querySelectorAll(".nav").forEach(button => {
   });
 });
 
-// CONNECTION
+// BLUETOOTH CLASSIC RFCOMM CONNECTION
+
+async function connectBluetooth() {
+  if (!("serial" in navigator)) {
+    showToast("Web Serial is not supported in this browser.");
+    log("Web Serial API unavailable.", "terminal-warning");
+    return;
+  }
+
+  try {
+    log("Opening Bluetooth device selection...");
+
+    port = await navigator.serial.requestPort();
+
+    await port.open({ baudRate: 9600 });
+
+    if (!port.writable) {
+      throw new Error("Bluetooth serial output unavailable.");
+    }
+
+    writer = port.writable.getWriter();
+
+    updateConnectionStatus(true);
+
+    log("Bluetooth serial connection established.", "terminal-success");
+    showToast("HC-05 connected successfully!");
+
+    startReadLoop();
+
+  } catch (error) {
+    log(`Connection error: ${error.message}`, "terminal-warning");
+    showToast(`Connection failed: ${error.message}`);
+    updateConnectionStatus(false);
+  }
+}
+
+// RECEIVE ARDUINO RESPONSES
+
+async function startReadLoop() {
+  if (!port || !port.readable || readLoopRunning) return;
+
+  readLoopRunning = true;
+
+  try {
+    reader = port.readable.getReader();
+
+    const decoder = new TextDecoder();
+
+    while (true) {
+      const { value, done } = await reader.read();
+
+      if (done) break;
+
+      if (value) {
+        log("Arduino: " + decoder.decode(value));
+      }
+    }
+  } catch (error) {
+    log("Read error: " + error.message, "terminal-warning");
+  } finally {
+    if (reader) {
+      reader.releaseLock();
+      reader = null;
+    }
+
+    readLoopRunning = false;
+  }
+}
+
+// DISCONNECT
+
+async function disconnectBluetooth() {
+  try {
+    if (writer) {
+      writer.releaseLock();
+      writer = null;
+    }
+
+    if (reader) {
+      await reader.cancel();
+    }
+
+    if (port) {
+      await port.close();
+      port = null;
+    }
+
+    updateConnectionStatus(false);
+
+    log("Bluetooth disconnected.");
+    showToast("Bluetooth disconnected.");
+
+  } catch (error) {
+    log("Disconnect error: " + error.message, "terminal-warning");
+  }
+}
 
 document.getElementById("connectBtn").addEventListener("click", () => {
-  showToast(
-    "HC-05 uses Bluetooth Classic SPP, which this Android browser cannot access directly."
-  );
-
-  log(
-    "Connection unavailable: HC-05 Bluetooth Classic is not accessible through this browser.",
-    "terminal-warning"
-  );
+  if (port && port.readable) {
+    disconnectBluetooth();
+  } else {
+    connectBluetooth();
+  }
 });
 
-// COMMAND INTERFACE
+// SEND COMMANDS
 
-function sendCommand(command) {
-  log(`Command requested: ${command}`, "terminal-warning");
+async function sendCommand(command) {
+  if (!writer) {
+    showToast("Connect HC-05 first.");
+    log(`Not sent: ${command}. Bluetooth disconnected.`, "terminal-warning");
+    return;
+  }
 
-  showToast(
-    "Command not sent. A compatible Bluetooth connection is required."
-  );
+  try {
+    await writer.write(
+      new TextEncoder().encode(command + "\n")
+    );
+
+    log(`Sent: ${command}`, "terminal-success");
+
+  } catch (error) {
+    log(`Send failed: ${error.message}`, "terminal-warning");
+    showToast("Command transmission failed.");
+  }
 }
+
+// DASHBOARD BUTTONS
 
 document.querySelectorAll("[data-command]").forEach(button => {
   button.addEventListener("click", () => {
@@ -111,8 +238,7 @@ document.getElementById("typeBtn").addEventListener("click", () => {
     return;
   }
 
-  log("Text input prepared. No laptop connection available.");
-  showToast("Text is not sent because Bluetooth is unavailable.");
+  sendCommand("TYPE:" + text);
 });
 
 // MOUSE SPEED
@@ -129,19 +255,16 @@ function terminalCommand() {
 
   if (!command) return;
 
-  log(`Local interface input: ${command}`);
   input.value = "";
 
-  const supported = ["help", "status", "clear"];
-
   if (command.toLowerCase() === "help") {
-    log("Available interface commands: help, status, clear");
+    log("Commands: help, status, clear");
   } else if (command.toLowerCase() === "status") {
-    log("Dashboard: ONLINE | HC-05 bridge: UNAVAILABLE");
+    log(port ? "Bluetooth connection active." : "Bluetooth disconnected.");
   } else if (command.toLowerCase() === "clear") {
     terminalOutput.innerHTML = "";
   } else {
-    log("Unknown local interface command.", "terminal-warning");
+    sendCommand(command);
   }
 }
 
@@ -164,6 +287,7 @@ document.getElementById("clearLogs").addEventListener("click", () => {
 
 // INITIALIZATION
 
+updateConnectionStatus(false);
 log("PocketAdmin Pro X interface loaded.");
 log("Arduino UNO R4 Minima profile selected.");
-log("HC-05 browser bridge: unavailable.", "terminal-warning");
+log("Bluetooth Classic RFCOMM connection interface ready.");
