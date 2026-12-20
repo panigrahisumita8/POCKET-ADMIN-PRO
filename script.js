@@ -54,8 +54,12 @@ function updateStatus(state) {
     $("commValue").textContent = state ? "CONNECTED" : "IDLE";
 
   if ($("connectBtn"))
-    $("connectBtn").textContent = state ? "DISCONNECT DEVICE" : "CONNECT DEVICE";
+    $("connectBtn").textContent = state
+      ? "DISCONNECT DEVICE"
+      : "CONNECT DEVICE";
 }
+
+// BLUETOOTH CONNECTION
 
 async function connectBluetooth() {
   if (!("serial" in navigator)) {
@@ -65,7 +69,7 @@ async function connectBluetooth() {
   }
 
   try {
-    log("Opening Bluetooth device selector...");
+    log("Opening device selector...");
     toast("Select your HC-05 device.");
 
     port = await navigator.serial.requestPort();
@@ -82,6 +86,7 @@ async function connectBluetooth() {
 
   } catch (error) {
     console.error(error);
+
     log("Connection failed: " + error.message);
     toast("Connection failed: " + error.message);
 
@@ -114,11 +119,15 @@ async function readLoop() {
 
       if (value) {
         const message = decoder.decode(value);
-        log("Arduino: " + message.trim());
+        message.split(/\r?\n/).forEach(line => {
+          if (line.trim()) log("Arduino: " + line.trim());
+        });
       }
     }
+
   } catch (error) {
     log("Read error: " + error.message);
+
   } finally {
     if (reader) {
       try { reader.releaseLock(); } catch {}
@@ -147,6 +156,7 @@ async function disconnectBluetooth() {
       await port.close();
       port = null;
     }
+
   } catch (error) {
     log("Disconnect: " + error.message);
   }
@@ -156,15 +166,19 @@ async function disconnectBluetooth() {
   toast("Device disconnected.");
 }
 
+// COMMAND SENDER
+
 async function sendCommand(command) {
   if (!connected || !writer) {
     toast("Connect your HC-05 first.");
+    log("Command not sent: Bluetooth offline.");
     return;
   }
 
   try {
     await writer.write(encoder.encode(command + "\n"));
     log("Sent: " + command);
+
   } catch (error) {
     log("Send failed: " + error.message);
     toast("Command failed.");
@@ -172,12 +186,47 @@ async function sendCommand(command) {
   }
 }
 
-// Dashboard navigation
-document.querySelectorAll(".nav-item").forEach(button => {
+// PREDEFINED BUTTON COMMANDS
+
+const commandMap = {
+  LOCK: "LOCK",
+  TASK: "TASKMGR",
+  TASKMGR: "TASKMGR",
+  SCREENSHOT: "SCREENSHOT",
+  SWITCH: "ALT_TAB",
+  ALT_TAB: "ALT_TAB",
+  RUN: "RUN",
+  CMD: "CMD",
+  EXPLORER: "EXPLORER",
+  DESKTOP: "DESKTOP",
+  SETTINGS: "SETTINGS",
+
+  LEFTCLICK: "CLICK",
+  RIGHTCLICK: "RIGHT_CLICK",
+  DOUBLECLICK: "DOUBLE_CLICK",
+  SCROLLUP: "SCROLL_UP",
+  SCROLLDOWN: "SCROLL_DOWN",
+
+  COPY: "COPY",
+  PASTE: "PASTE",
+  UNDO: "UNDO",
+  SELECT_ALL: "SELECT_ALL",
+
+  PREVIOUS: "PREVIOUS",
+  PLAYPAUSE: "PLAYPAUSE",
+  NEXT: "NEXT",
+  VOLDOWN: "VOLDOWN",
+  MUTE: "MUTE",
+  VOLUP: "VOLUP"
+};
+
+// NAVIGATION
+
+document.querySelectorAll(".nav").forEach(button => {
   button.addEventListener("click", () => {
     const page = button.dataset.page;
 
-    document.querySelectorAll(".nav-item").forEach(item =>
+    document.querySelectorAll(".nav").forEach(item =>
       item.classList.remove("active")
     );
 
@@ -189,10 +238,18 @@ document.querySelectorAll(".nav-item").forEach(button => {
 
     const target = $(page);
     if (target) target.classList.add("active");
+
+    const title = button.textContent.trim()
+      .replace(/[▦⌨↖♫▣⌘]/g, "")
+      .trim();
+
+    if ($("pageTitle")) $("pageTitle").textContent = title;
+    if ($("currentPage")) $("currentPage").textContent = page.toUpperCase();
   });
 });
 
-// Bluetooth connect/disconnect
+// CONNECT BUTTON
+
 $("connectBtn")?.addEventListener("click", async () => {
   if (connected) {
     await disconnectBluetooth();
@@ -201,34 +258,7 @@ $("connectBtn")?.addEventListener("click", async () => {
   }
 });
 
-// Hardware command buttons
-const commandMap = {
-  LOCK: "LOCK",
-  TASK: "TASKMGR",
-  TASKMGR: "TASKMGR",
-  SCREENSHOT: "SCREENSHOT",
-  SWITCH: "ALT_TAB",
-  ALT_TAB: "ALT_TAB",
-  RUN: "RUN",
-  EXPLORER: "EXPLORER",
-  DESKTOP: "DESKTOP",
-  SETTINGS: "SETTINGS",
-  LEFTCLICK: "CLICK",
-  RIGHTCLICK: "RIGHT_CLICK",
-  DOUBLECLICK: "DOUBLE_CLICK",
-  SCROLLUP: "SCROLL_UP",
-  SCROLLDOWN: "SCROLL_DOWN",
-  COPY: "COPY",
-  PASTE: "PASTE",
-  UNDO: "UNDO",
-  SELECT_ALL: "SELECT_ALL",
-  PREVIOUS: "PREVIOUS",
-  PLAYPAUSE: "PLAYPAUSE",
-  NEXT: "NEXT",
-  VOLDOWN: "VOLDOWN",
-  MUTE: "MUTE",
-  VOLUP: "VOLUP"
-};
+// ALL PREDEFINED BUTTONS
 
 document.querySelectorAll("[data-command]").forEach(button => {
   button.addEventListener("click", () => {
@@ -237,7 +267,8 @@ document.querySelectorAll("[data-command]").forEach(button => {
   });
 });
 
-// Send typed text
+// KEYBOARD TEXT INPUT
+
 $("typeBtn")?.addEventListener("click", () => {
   const text = $("typingText")?.value || "";
 
@@ -246,33 +277,78 @@ $("typeBtn")?.addEventListener("click", () => {
     return;
   }
 
-  sendCommand("TYPE:" + text);
+  sendCommand("TYPE_" + text);
 });
 
-// Mouse speed display
+// MOUSE SPEED DISPLAY
+
 $("mouseSpeed")?.addEventListener("input", event => {
-  if ($("speedValue"))
+  if ($("speedValue")) {
     $("speedValue").textContent = event.target.value;
+  }
 });
 
-// Terminal
+// TERMINAL COMMAND PROCESSOR
+
 function terminalSend() {
   const input = $("terminalInput");
   if (!input) return;
 
-  const command = input.value.trim();
+  let command = input.value.trim();
+
   if (!command) return;
 
-  if (command.toLowerCase() === "clear") {
-    if ($("terminalOutput")) $("terminalOutput").textContent = "";
+  const lower = command.toLowerCase();
+
+  // CLEAR TERMINAL
+  if (lower === "clear") {
+    if ($("terminalOutput")) {
+      $("terminalOutput").textContent = "";
+    }
+
     input.value = "";
     return;
   }
 
-  if (command.toLowerCase() === "help") {
-    log("Available: LOCK, TASKMGR, EXPLORER, DESKTOP, SCREENSHOT");
+  // HELP
+  if (lower === "help") {
+    log("POCKETADMIN COMMANDS:");
+    log("TYPE_Your text = Type text");
+    log("TYPE_hello#world = Type uppercase text");
+    log("SEARCH_anything = Google search");
+    log("CMD = Open Command Prompt");
+    log("LOCK = Lock laptop");
+    log("TASKMGR = Task Manager");
+    log("EXPLORER = File Explorer");
+    log("RUN = Run dialog");
+    log("DESKTOP = Show desktop");
+    log("SCREENSHOT = Screenshot tool");
+    log("COPY / PASTE / UNDO / SELECT_ALL");
+    log("CLICK / RIGHT_CLICK / SCROLL_UP / SCROLL_DOWN");
+
     input.value = "";
     return;
+  }
+
+  // CUSTOM TYPE COMMAND
+  if (/^type_/i.test(command)) {
+    command = "TYPE_" + command.substring(5);
+  }
+
+  // CUSTOM GOOGLE SEARCH
+  else if (/^search_/i.test(command)) {
+    command = "SEARCH_" + command.substring(7);
+  }
+
+  // CASE-INSENSITIVE CMD
+  else if (lower === "cmd") {
+    command = "CMD";
+  }
+
+  // NORMAL PREDEFINED COMMANDS
+  else {
+    const key = command.toUpperCase();
+    command = commandMap[key] || key;
   }
 
   sendCommand(command);
@@ -282,26 +358,37 @@ function terminalSend() {
 $("terminalSend")?.addEventListener("click", terminalSend);
 
 $("terminalInput")?.addEventListener("keydown", event => {
-  if (event.key === "Enter") terminalSend();
+  if (event.key === "Enter") {
+    event.preventDefault();
+    terminalSend();
+  }
 });
+
+// CLEAR LOGS
 
 $("clearLogs")?.addEventListener("click", () => {
   if ($("terminalOutput")) $("terminalOutput").textContent = "";
   if ($("recentLogs")) $("recentLogs").textContent = "";
+
+  toast("Terminal cleared.");
 });
 
-// Handle browser-level disconnection
+// BROWSER DEVICE DISCONNECTION
+
 if ("serial" in navigator) {
   navigator.serial.addEventListener("disconnect", event => {
     if (event.target === port) {
       port = null;
       writer = null;
+
       updateStatus(false);
       log("Bluetooth device disconnected.");
     }
   });
 }
 
-// Initial dashboard state
+// INITIAL STATE
+
 updateStatus(false);
 log("PocketAdmin Pro X initialized.");
+log("Terminal command processor ready.");
