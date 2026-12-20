@@ -1,321 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PocketAdmin Pro X</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+<div class="app">
+
+  <aside class="sidebar">
+    <h2>POCKET ADMIN</h2>
+    <p>PRO X</p>
+
+    <nav>
+      <button class="nav-item active" data-page="dashboard">Dashboard</button>
+      <button class="nav-item" data-page="keyboard">Keyboard</button>
+      <button class="nav-item" data-page="mouse">Mouse Control</button>
+      <button class="nav-item" data-page="media">Media Control</button>
+      <button class="nav-item" data-page="windows">Windows Control</button>
+      <button class="nav-item" data-page="terminal">Terminal</button>
+    </nav>
+
+    <div id="sideStatus">Not connected</div>
+  </aside>
+
+  <main class="main-content">
+
+    <header class="topbar">
+      <h2>Control Center</h2>
+      <button id="connectBtn">CONNECT DEVICE</button>
+      <span id="connectionText">OFFLINE</span>
+    </header>
+
+    <section class="page active" id="dashboard">
+      <h1>Dashboard</h1>
+      <p>Welcome to PocketAdmin Pro X</p>
+
+      <div class="status-grid">
+        <div class="status-card">
+          <h3>Bluetooth</h3>
+          <p id="btValue">OFFLINE</p>
+        </div>
+
+        <div class="status-card">
+          <h3>Communication</h3>
+          <p id="commValue">IDLE</p>
+        </div>
+      </div>
+
+      <h3>Quick Actions</h3>
+      <button data-command="LOCK">Lock PC</button>
+      <button data-command="TASKMGR">Task Manager</button>
+      <button data-command="SCREENSHOT">Screenshot</button>
+      <button data-command="ALT_TAB">Switch Window</button>
+      <button data-command="EXPLORER">File Explorer</button>
+
+      <h3>Recent Activity</h3>
+      <div id="recentLogs"></div>
+    </section>
+
+    <section class="page" id="keyboard">
+      <h1>Keyboard Control</h1>
+
+      <input id="typingText" type="text"
+        placeholder="Type something on your laptop">
+
+      <button id="typeBtn">Send Text</button>
+
+      <button data-command="COPY">Copy</button>
+      <button data-command="PASTE">Paste</button>
+      <button data-command="UNDO">Undo</button>
+      <button data-command="SELECT_ALL">Select All</button>
+    </section>
+
+    <section class="page" id="mouse">
+      <h1>Mouse Control</h1>
+
+      <button data-command="LEFTCLICK">Left Click</button>
+      <button data-command="RIGHTCLICK">Right Click</button>
+      <button data-command="DOUBLECLICK">Double Click</button>
+      <button data-command="SCROLLUP">Scroll Up</button>
+      <button data-command="SCROLLDOWN">Scroll Down</button>
+
+      <label>Mouse Speed</label>
+      <input type="range" id="mouseSpeed" min="1" max="10" value="5">
+      <span id="speedValue">5</span>
+    </section>
+
+    <section class="page" id="media">
+      <h1>Media Control</h1>
+
+      <button data-command="PREVIOUS">Previous</button>
+      <button data-command="PLAYPAUSE">Play / Pause</button>
+      <button data-command="NEXT">Next</button>
+      <button data-command="VOLDOWN">Volume Down</button>
+      <button data-command="MUTE">Mute</button>
+      <button data-command="VOLUP">Volume Up</button>
+    </section>
 
-const $ = id => document.getElementById(id);
+    <section class="page" id="windows">
+      <h1>Windows Control</h1>
 
-let port = null;
-let reader = null;
-let writer = null;
-let connected = false;
-let reading = false;
+      <button data-command="LOCK">Lock Computer</button>
+      <button data-command="TASKMGR">Task Manager</button>
+      <button data-command="EXPLORER">File Explorer</button>
+      <button data-command="DESKTOP">Show Desktop</button>
+      <button data-command="SETTINGS">Settings</button>
+      <button data-command="SCREENSHOT">Screenshot</button>
+    </section>
 
-const encoder = new TextEncoder();
-const decoder = new TextDecoder();
+    <section class="page" id="terminal">
+      <h1>Command Terminal</h1>
 
-function log(message) {
-    const output = $("recentLogs");
-    if (output) {
-        const item = document.createElement("div");
-        item.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
-        output.prepend(item);
-    }
+      <div id="terminalOutput">
+        Browser bridge unavailable.
+      </div>
 
-    const terminal = $("terminalOutput");
-    if (terminal) {
-        terminal.textContent += `\n${message}`;
-        terminal.scrollTop = terminal.scrollHeight;
-    }
-}
+      <input id="terminalInput" type="text"
+        placeholder="Enter command">
 
-function toast(message) {
-    const element = $("toast");
-    if (!element) return;
+      <button id="terminalSend">Send</button>
+      <button id="clearLogs">Clear</button>
+    </section>
 
-    element.textContent = message;
-    element.classList.add("show");
+  </main>
+</div>
 
-    setTimeout(() => element.classList.remove("show"), 3000);
-}
+<div id="toast"></div>
 
-function updateConnectionStatus(state) {
-    connected = state;
-
-    const status = state ? "ONLINE" : "OFFLINE";
-    const side = state ? "Connected" : "Not connected";
-    const comm = state ? "READY" : "IDLE";
-
-    if ($("connectionText"))
-        $("connectionText").textContent = status;
-
-    if ($("sideStatus"))
-        $("sideStatus").textContent = side;
-
-    if ($("btValue"))
-        $("btValue").textContent = status;
-
-    if ($("commValue"))
-        $("commValue").textContent = comm;
-
-    const button = $("connectBtn");
-
-    if (button) {
-        button.textContent = state ? "DISCONNECT DEVICE" : "CONNECT DEVICE";
-    }
-
-    log(state ? "Bluetooth connection established." :
-                "Bluetooth disconnected.");
-}
-
-async function connectBluetooth() {
-    if (!("serial" in navigator)) {
-        toast("Web Serial is not supported in this browser.");
-        log("Browser does not provide the Web Serial API.");
-        return;
-    }
-
-    try {
-        toast("Select your HC-05 device.");
-
-        // User must select HC-05 from the browser picker.
-        port = await navigator.serial.requestPort();
-
-        await port.open({ baudRate: 9600 });
-
-        writer = port.writable.getWriter();
-
-        updateConnectionStatus(true);
-        toast("HC-05 connected successfully!");
-
-        log("Serial port opened at 9600 baud.");
-
-        startReading();
-
-        port.addEventListener("disconnect", handleDisconnect);
-
-    } catch (error) {
-        console.error(error);
-
-        updateConnectionStatus(false);
-
-        toast("Connection failed: " + error.message);
-        log("Connection error: " + error.message);
-
-        await cleanup();
-    }
-}
-
-async function startReading() {
-    if (!port || !port.readable || reading) return;
-
-    reading = true;
-
-    try {
-        reader = port.readable.getReader();
-
-        while (connected) {
-            const { value, done } = await reader.read();
-
-            if (done) break;
-
-            if (value) {
-                const received = decoder.decode(value);
-                log("Arduino: " + received.trim());
-            }
-        }
-
-    } catch (error) {
-        if (connected) {
-            log("Read error: " + error.message);
-        }
-
-    } finally {
-        if (reader) {
-            try {
-                reader.releaseLock();
-            } catch (e) {}
-        }
-
-        reader = null;
-        reading = false;
-    }
-}
-
-async function cleanup() {
-    connected = false;
-
-    if (reader) {
-        try {
-            await reader.cancel();
-        } catch (e) {}
-    }
-
-    if (writer) {
-        try {
-            writer.releaseLock();
-        } catch (e) {}
-        writer = null;
-    }
-
-    if (port) {
-        try {
-            if (port.readable || port.writable) {
-                await port.close();
-            }
-        } catch (e) {}
-
-        port = null;
-    }
-
-    updateConnectionStatus(false);
-}
-
-function handleDisconnect() {
-    log("HC-05 connection lost.");
-    cleanup();
-}
-
-async function disconnectBluetooth() {
-    await cleanup();
-    toast("Device disconnected.");
-}
-
-async function sendCommand(command) {
-    if (!connected || !writer) {
-        toast("Connect HC-05 first.");
-        return;
-    }
-
-    try {
-        await writer.write(encoder.encode(command + "\n"));
-        log("Sent: " + command);
-
-    } catch (error) {
-        log("Send error: " + error.message);
-        toast("Command could not be sent.");
-        await cleanup();
-    }
-}
-
-// Navigation
-document.querySelectorAll("[data-page]").forEach(button => {
-    button.addEventListener("click", () => {
-        const page = button.dataset.page;
-
-        document.querySelectorAll(".page").forEach(p =>
-            p.classList.remove("active")
-        );
-
-        document.querySelectorAll("[data-page]").forEach(b =>
-            b.classList.remove("active")
-        );
-
-        const target = $(page);
-
-        if (target) target.classList.add("active");
-
-        button.classList.add("active");
-    });
-});
-
-// Connect button
-if ($("connectBtn")) {
-    $("connectBtn").addEventListener("click", async () => {
-        if (connected) {
-            await disconnectBluetooth();
-        } else {
-            await connectBluetooth();
-        }
-    });
-}
-
-// Dashboard command buttons
-document.querySelectorAll("[data-command]").forEach(button => {
-    button.addEventListener("click", () => {
-        const command = button.dataset.command;
-
-        const commandMap = {
-            TASK: "TASKMGR",
-            LEFTCLICK: "CLICK",
-            RIGHTCLICK: "RIGHT_CLICK",
-            SCROLLUP: "SCROLL_UP",
-            SCROLLDOWN: "SCROLL_DOWN",
-            SWITCH: "ALT_TAB"
-        };
-
-        sendCommand(commandMap[command] || command);
-    });
-});
-
-// Typing
-if ($("typeBtn")) {
-    $("typeBtn").addEventListener("click", () => {
-        const input = $("typingText");
-
-        if (!input || !input.value.trim()) {
-            toast("Enter some text first.");
-            return;
-        }
-
-        sendCommand("TYPE:" + input.value);
-        input.value = "";
-    });
-}
-
-// Terminal
-async function terminalSend() {
-    const input = $("terminalInput");
-    if (!input) return;
-
-    const command = input.value.trim();
-    if (!command) return;
-
-    if (command.toLowerCase() === "clear") {
-        if ($("terminalOutput")) $("terminalOutput").textContent = "";
-        input.value = "";
-        return;
-    }
-
-    if (command.toLowerCase() === "status") {
-        log(connected ? "HC-05 ONLINE" : "HC-05 OFFLINE");
-        input.value = "";
-        return;
-    }
-
-    if (command.toLowerCase() === "help") {
-        log("Enter a command supported by your Arduino sketch.");
-        input.value = "";
-        return;
-    }
-
-    await sendCommand(command);
-    input.value = "";
-}
-
-if ($("terminalSend")) {
-    $("terminalSend").addEventListener("click", terminalSend);
-}
-
-if ($("terminalInput")) {
-    $("terminalInput").addEventListener("keydown", event => {
-        if (event.key === "Enter") terminalSend();
-    });
-}
-
-// Clear logs
-if ($("clearLogs")) {
-    $("clearLogs").addEventListener("click", () => {
-        if ($("recentLogs")) $("recentLogs").textContent = "";
-        if ($("terminalOutput")) $("terminalOutput").textContent = "";
-    });
-}
-
-// Mouse speed display
-if ($("mouseSpeed")) {
-    $("mouseSpeed").addEventListener("input", event => {
-        if ($("speedValue")) {
-            $("speedValue").textContent = event.target.value;
-        }
-    });
-}
-
-// Initial state
-updateConnectionStatus(false);
-log("PocketAdmin Pro X initialized.");
+<script src="script.js?v=4"></script>
+</body>
+</html>
