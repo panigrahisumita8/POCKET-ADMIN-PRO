@@ -1,145 +1,111 @@
 
-const pages = {
-  dashboard: "Dashboard",
-  keyboard: "Keyboard Control",
-  mouse: "Mouse Control",
-  media: "Media Control",
-  windows: "Windows Control",
-  terminal: "Command Terminal"
-};
+const $ = id => document.getElementById(id);
 
-const terminalOutput = document.getElementById("terminalOutput");
-const recentLogs = document.getElementById("recentLogs");
-const toast = document.getElementById("toast");
-
-let toastTimer;
 let port = null;
-let writer = null;
 let reader = null;
-let readLoopRunning = false;
+let writer = null;
+let connected = false;
+let reading = false;
 
-// LOGGING
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
 
-function log(message, type = "") {
+function log(message) {
   const time = new Date().toLocaleTimeString();
 
   const line = document.createElement("div");
   line.textContent = `[${time}] ${message}`;
-  if (type) line.className = type;
 
-  terminalOutput.appendChild(line);
-  terminalOutput.scrollTop = terminalOutput.scrollHeight;
+  const logs = $("recentLogs");
+  if (logs) logs.prepend(line);
 
-  const recent = document.createElement("div");
-  recent.textContent = message;
-  if (type) recent.className = type;
-
-  recentLogs.prepend(recent);
-
-  while (recentLogs.children.length > 5) {
-    recentLogs.lastElementChild.remove();
+  const terminal = $("terminalOutput");
+  if (terminal) {
+    const output = document.createElement("div");
+    output.textContent = `[${time}] ${message}`;
+    terminal.appendChild(output);
+    terminal.scrollTop = terminal.scrollHeight;
   }
 }
 
-function showToast(message) {
-  toast.textContent = message;
-  toast.classList.add("show");
+function toast(message) {
+  const element = $("toast");
+  if (!element) return;
 
-  clearTimeout(toastTimer);
+  element.textContent = message;
+  element.classList.add("show");
 
-  toastTimer = setTimeout(() => {
-    toast.classList.remove("show");
-  }, 3000);
+  setTimeout(() => element.classList.remove("show"), 2500);
 }
 
-// CONNECTION STATUS
+function updateStatus(state) {
+  connected = state;
 
-function updateConnectionStatus(connected) {
-  const button = document.getElementById("connectBtn");
+  if ($("connectionText"))
+    $("connectionText").textContent = state ? "ONLINE" : "OFFLINE";
 
-  if (button) {
-    button.textContent = connected ? "Disconnect" : "Connect Bluetooth";
-  }
+  if ($("sideStatus"))
+    $("sideStatus").textContent = state ? "Device Connected" : "Not connected";
 
-  const status = document.getElementById("connectionStatus");
+  if ($("btValue"))
+    $("btValue").textContent = state ? "ONLINE" : "OFFLINE";
 
-  if (status) {
-    status.textContent = connected ? "CONNECTED" : "DISCONNECTED";
-  }
+  if ($("commValue"))
+    $("commValue").textContent = state ? "CONNECTED" : "IDLE";
+
+  if ($("connectBtn"))
+    $("connectBtn").textContent = state ? "DISCONNECT DEVICE" : "CONNECT DEVICE";
 }
-
-// PAGE NAVIGATION
-
-document.querySelectorAll(".nav").forEach(button => {
-  button.addEventListener("click", () => {
-    const target = button.dataset.page;
-
-    document.querySelectorAll(".nav").forEach(nav =>
-      nav.classList.remove("active")
-    );
-
-    document.querySelectorAll(".page").forEach(page =>
-      page.classList.remove("active")
-    );
-
-    button.classList.add("active");
-    document.getElementById(target).classList.add("active");
-
-    document.getElementById("pageTitle").textContent = pages[target];
-    document.getElementById("currentPage").textContent =
-      pages[target].toUpperCase();
-
-    log(`Opened ${pages[target]} page.`);
-  });
-});
-
-// BLUETOOTH CLASSIC RFCOMM CONNECTION
 
 async function connectBluetooth() {
   if (!("serial" in navigator)) {
-    showToast("Web Serial is not supported in this browser.");
-    log("Web Serial API unavailable.", "terminal-warning");
+    toast("Web Serial is not supported in this browser.");
+    log("Web Serial API unavailable.");
     return;
   }
 
   try {
-    log("Opening Bluetooth device selection...");
+    log("Opening Bluetooth device selector...");
+    toast("Select your HC-05 device.");
 
     port = await navigator.serial.requestPort();
 
     await port.open({ baudRate: 9600 });
 
-    if (!port.writable) {
-      throw new Error("Bluetooth serial output unavailable.");
-    }
-
     writer = port.writable.getWriter();
 
-    updateConnectionStatus(true);
+    updateStatus(true);
+    log("Serial connection opened.");
+    toast("Device connected.");
 
-    log("Bluetooth serial connection established.", "terminal-success");
-    showToast("HC-05 connected successfully!");
-
-    startReadLoop();
+    readLoop();
 
   } catch (error) {
-    log(`Connection error: ${error.message}`, "terminal-warning");
-    showToast(`Connection failed: ${error.message}`);
-    updateConnectionStatus(false);
+    console.error(error);
+    log("Connection failed: " + error.message);
+    toast("Connection failed: " + error.message);
+
+    updateStatus(false);
+
+    if (writer) {
+      try { writer.releaseLock(); } catch {}
+      writer = null;
+    }
+
+    if (port) {
+      try { await port.close(); } catch {}
+      port = null;
+    }
   }
 }
 
-// RECEIVE ARDUINO RESPONSES
+async function readLoop() {
+  if (!port || !port.readable || reading) return;
 
-async function startReadLoop() {
-  if (!port || !port.readable || readLoopRunning) return;
-
-  readLoopRunning = true;
+  reading = true;
 
   try {
     reader = port.readable.getReader();
-
-    const decoder = new TextDecoder();
 
     while (true) {
       const { value, done } = await reader.read();
@@ -147,147 +113,195 @@ async function startReadLoop() {
       if (done) break;
 
       if (value) {
-        log("Arduino: " + decoder.decode(value));
+        const message = decoder.decode(value);
+        log("Arduino: " + message.trim());
       }
     }
   } catch (error) {
-    log("Read error: " + error.message, "terminal-warning");
+    log("Read error: " + error.message);
   } finally {
     if (reader) {
-      reader.releaseLock();
+      try { reader.releaseLock(); } catch {}
       reader = null;
     }
 
-    readLoopRunning = false;
+    reading = false;
+
+    if (connected) {
+      updateStatus(false);
+      log("Connection ended.");
+    }
   }
 }
 
-// DISCONNECT
-
 async function disconnectBluetooth() {
   try {
+    if (reader) await reader.cancel();
+
     if (writer) {
       writer.releaseLock();
       writer = null;
-    }
-
-    if (reader) {
-      await reader.cancel();
     }
 
     if (port) {
       await port.close();
       port = null;
     }
-
-    updateConnectionStatus(false);
-
-    log("Bluetooth disconnected.");
-    showToast("Bluetooth disconnected.");
-
   } catch (error) {
-    log("Disconnect error: " + error.message, "terminal-warning");
+    log("Disconnect: " + error.message);
   }
+
+  updateStatus(false);
+  log("Device disconnected.");
+  toast("Device disconnected.");
 }
 
-document.getElementById("connectBtn").addEventListener("click", () => {
-  if (port && port.readable) {
-    disconnectBluetooth();
-  } else {
-    connectBluetooth();
-  }
-});
-
-// SEND COMMANDS
-
 async function sendCommand(command) {
-  if (!writer) {
-    showToast("Connect HC-05 first.");
-    log(`Not sent: ${command}. Bluetooth disconnected.`, "terminal-warning");
+  if (!connected || !writer) {
+    toast("Connect your HC-05 first.");
     return;
   }
 
   try {
-    await writer.write(
-      new TextEncoder().encode(command + "\n")
-    );
-
-    log(`Sent: ${command}`, "terminal-success");
-
+    await writer.write(encoder.encode(command + "\n"));
+    log("Sent: " + command);
   } catch (error) {
-    log(`Send failed: ${error.message}`, "terminal-warning");
-    showToast("Command transmission failed.");
+    log("Send failed: " + error.message);
+    toast("Command failed.");
+    updateStatus(false);
   }
 }
 
-// DASHBOARD BUTTONS
-
-document.querySelectorAll("[data-command]").forEach(button => {
+// Dashboard navigation
+document.querySelectorAll(".nav-item").forEach(button => {
   button.addEventListener("click", () => {
-    sendCommand(button.dataset.command);
+    const page = button.dataset.page;
+
+    document.querySelectorAll(".nav-item").forEach(item =>
+      item.classList.remove("active")
+    );
+
+    document.querySelectorAll(".page").forEach(item =>
+      item.classList.remove("active")
+    );
+
+    button.classList.add("active");
+
+    const target = $(page);
+    if (target) target.classList.add("active");
   });
 });
 
-// TEXT INPUT
+// Bluetooth connect/disconnect
+$("connectBtn")?.addEventListener("click", async () => {
+  if (connected) {
+    await disconnectBluetooth();
+  } else {
+    await connectBluetooth();
+  }
+});
 
-document.getElementById("typeBtn").addEventListener("click", () => {
-  const text = document.getElementById("typingText").value;
+// Hardware command buttons
+const commandMap = {
+  LOCK: "LOCK",
+  TASK: "TASKMGR",
+  TASKMGR: "TASKMGR",
+  SCREENSHOT: "SCREENSHOT",
+  SWITCH: "ALT_TAB",
+  ALT_TAB: "ALT_TAB",
+  RUN: "RUN",
+  EXPLORER: "EXPLORER",
+  DESKTOP: "DESKTOP",
+  SETTINGS: "SETTINGS",
+  LEFTCLICK: "CLICK",
+  RIGHTCLICK: "RIGHT_CLICK",
+  DOUBLECLICK: "DOUBLE_CLICK",
+  SCROLLUP: "SCROLL_UP",
+  SCROLLDOWN: "SCROLL_DOWN",
+  COPY: "COPY",
+  PASTE: "PASTE",
+  UNDO: "UNDO",
+  SELECT_ALL: "SELECT_ALL",
+  PREVIOUS: "PREVIOUS",
+  PLAYPAUSE: "PLAYPAUSE",
+  NEXT: "NEXT",
+  VOLDOWN: "VOLDOWN",
+  MUTE: "MUTE",
+  VOLUP: "VOLUP"
+};
+
+document.querySelectorAll("[data-command]").forEach(button => {
+  button.addEventListener("click", () => {
+    const original = button.dataset.command;
+    sendCommand(commandMap[original] || original);
+  });
+});
+
+// Send typed text
+$("typeBtn")?.addEventListener("click", () => {
+  const text = $("typingText")?.value || "";
 
   if (!text.trim()) {
-    showToast("Enter some text first.");
+    toast("Enter text first.");
     return;
   }
 
   sendCommand("TYPE:" + text);
 });
 
-// MOUSE SPEED
-
-document.getElementById("mouseSpeed").addEventListener("input", event => {
-  document.getElementById("speedValue").textContent = event.target.value;
+// Mouse speed display
+$("mouseSpeed")?.addEventListener("input", event => {
+  if ($("speedValue"))
+    $("speedValue").textContent = event.target.value;
 });
 
-// TERMINAL
+// Terminal
+function terminalSend() {
+  const input = $("terminalInput");
+  if (!input) return;
 
-function terminalCommand() {
-  const input = document.getElementById("terminalInput");
   const command = input.value.trim();
-
   if (!command) return;
 
-  input.value = "";
+  if (command.toLowerCase() === "clear") {
+    if ($("terminalOutput")) $("terminalOutput").textContent = "";
+    input.value = "";
+    return;
+  }
 
   if (command.toLowerCase() === "help") {
-    log("Commands: help, status, clear");
-  } else if (command.toLowerCase() === "status") {
-    log(port ? "Bluetooth connection active." : "Bluetooth disconnected.");
-  } else if (command.toLowerCase() === "clear") {
-    terminalOutput.innerHTML = "";
-  } else {
-    sendCommand(command);
+    log("Available: LOCK, TASKMGR, EXPLORER, DESKTOP, SCREENSHOT");
+    input.value = "";
+    return;
   }
+
+  sendCommand(command);
+  input.value = "";
 }
 
-document.getElementById("terminalSend").addEventListener(
-  "click",
-  terminalCommand
-);
+$("terminalSend")?.addEventListener("click", terminalSend);
 
-document.getElementById("terminalInput").addEventListener(
-  "keydown",
-  event => {
-    if (event.key === "Enter") terminalCommand();
-  }
-);
-
-document.getElementById("clearLogs").addEventListener("click", () => {
-  terminalOutput.innerHTML = "";
-  log("Terminal cleared.");
+$("terminalInput")?.addEventListener("keydown", event => {
+  if (event.key === "Enter") terminalSend();
 });
 
-// INITIALIZATION
+$("clearLogs")?.addEventListener("click", () => {
+  if ($("terminalOutput")) $("terminalOutput").textContent = "";
+  if ($("recentLogs")) $("recentLogs").textContent = "";
+});
 
-updateConnectionStatus(false);
-log("PocketAdmin Pro X interface loaded.");
-log("Arduino UNO R4 Minima profile selected.");
-log("Bluetooth Classic RFCOMM connection interface ready.");
+// Handle browser-level disconnection
+if ("serial" in navigator) {
+  navigator.serial.addEventListener("disconnect", event => {
+    if (event.target === port) {
+      port = null;
+      writer = null;
+      updateStatus(false);
+      log("Bluetooth device disconnected.");
+    }
+  });
+}
+
+// Initial dashboard state
+updateStatus(false);
+log("PocketAdmin Pro X initialized.");
