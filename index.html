@@ -2,349 +2,300 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#07111f">
-<title>POCKETADMIN PRO</title>
-<link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PocketAdmin Pro X</title>
+  <link rel="stylesheet" href="style.css">
 </head>
-
 <body>
 
-<div class="layout">
+<div class="app">
 
-<!-- SIDEBAR -->
-<aside class="sidebar">
-
+  <aside class="sidebar">
     <div class="brand">
-        <div class="logo">P</div>
+      <div class="brand-icon">P</div>
+      <div>
+        <h2>POCKETADMIN</h2>
+        <small>PRO X CONTROL</small>
+      </div>
+    </div>
+
+    <div class="nav-label">WORKSPACE</div>
+
+    <button class="nav active" data-page="dashboard">
+      <span>▦</span> Dashboard
+    </button>
+    <button class="nav" data-page="keyboard">
+      <span>⌨</span> Keyboard
+    </button>
+    <button class="nav" data-page="mouse">
+      <span>↖</span> Mouse Control
+    </button>
+    <button class="nav" data-page="media">
+      <span>♫</span> Media Control
+    </button>
+    <button class="nav" data-page="windows">
+      <span>▣</span> Windows Control
+    </button>
+    <button class="nav" data-page="terminal">
+      <span>⌘</span> Terminal
+    </button>
+
+    <div class="sidebar-bottom">
+      <div class="connection-mini">
+        <span class="dot"></span>
         <div>
-            <b>POCKETADMIN</b>
-            <small>ADVANCED CONTROL SYSTEM</small>
+          <b>Bluetooth</b>
+          <small id="sideStatus">Not connected</small>
         </div>
+      </div>
+      <small class="version">POCKETADMIN PRO X · v3.0</small>
     </div>
+  </aside>
 
-    <div class="nav-title">MAIN MENU</div>
+  <main class="main">
 
-    <button class="nav active" data-page="dashboard"
-    onclick="page('dashboard')">◈ Dashboard</button>
+    <header class="topbar">
+      <div>
+        <div class="breadcrumb">POCKETADMIN / <span id="currentPage">DASHBOARD</span></div>
+        <h1 id="pageTitle">Dashboard</h1>
+      </div>
 
-    <button class="nav" data-page="storage"
-    onclick="page('storage')">▣ SD Card Explorer</button>
-
-    <button class="nav" data-page="laptop"
-    onclick="page('laptop')">▤ Laptop Manager</button>
-
-    <button class="nav" data-page="activity"
-    onclick="page('activity')">◷ Activity Terminal</button>
-
-    <div class="sidebar-foot">
-        HARDWARE STATUS
-        <small id="sideBluetooth">● Bluetooth Offline</small>
-        <small id="sideArduino">● Arduino Unknown</small>
-    </div>
-
-</aside>
-
-
-<!-- MAIN -->
-<main>
-
-<header>
-    <div>
-        <div class="kicker">SYSTEM / CONTROL CENTER</div>
-        <h1 id="heading">Dashboard</h1>
-    </div>
-
-    <div class="head-actions">
-        <span class="status off" id="status">
-            ● DISCONNECTED
+      <div class="top-actions">
+        <span class="status-pill">
+          <span class="dot"></span>
+          <span id="connectionText">OFFLINE</span>
         </span>
+        <button class="connect-btn" id="connectBtn">CONNECT DEVICE</button>
+      </div>
+    </header>
 
-        <button class="primary" id="connect" onclick="connect()">
-            <span>↯</span> Connect HC-05
-        </button>
-    </div>
-</header>
+    <!-- DASHBOARD -->
+    <section class="page active" id="dashboard">
 
-
-<!-- DASHBOARD -->
-<section class="page" id="dashboard">
-
-    <div class="hero">
-
-        <div class="hero-content">
-            <div class="kicker">POCKETADMIN / SYSTEM 01</div>
-
-            <h2>CONTROL<br><span>EVERYTHING.</span></h2>
-
-            <p>
-                Your personal hardware and computer management
-                interface. Connect, monitor and manage your devices
-                from one central dashboard.
-            </p>
-
-            <button class="primary" onclick="connect()">
-                ↯ Establish Connection
-            </button>
-        </div>
-
-        <div class="hero-graphic">
-            <div class="outer-ring">
-                <div class="inner-ring">
-                    <div class="core">PA</div>
-                </div>
-            </div>
-            <small>POCKET ADMIN SYSTEM</small>
-        </div>
-
-    </div>
-
-
-    <!-- STATUS CARDS -->
-    <div class="metrics">
-
-        <article>
-            <div class="metric-top">
-                <span>BLUETOOTH LINK</span>
-                <span class="dot"></span>
-            </div>
-            <strong id="linkValue">Offline</strong>
-            <small id="linkInfo">Waiting for connection</small>
-        </article>
-
-        <article>
-            <div class="metric-top">
-                <span>CONTROLLER</span>
-                <span>⌘</span>
-            </div>
-            <strong id="controllerValue">Unknown</strong>
-            <small>Arduino UNO R4</small>
-        </article>
-
-        <article>
-            <div class="metric-top">
-                <span>SD STORAGE</span>
-                <span>▣</span>
-            </div>
-            <strong id="sdValue">Unknown</strong>
-            <small>MicroSD interface</small>
-        </article>
-
-    </div>
-
-
-    <!-- QUICK COMMANDS -->
-    <div class="panel">
-
-        <div class="panel-head">
-            <div>
-                <div class="kicker">COMMAND INTERFACE</div>
-                <h3>Quick Operations</h3>
-            </div>
-            <span class="live-tag">● READY</span>
-        </div>
-
-        <div class="actions">
-
-            <button class="action" onclick="send('PING')">
-                <div class="action-icon">↯</div>
-                <b>Connection Test</b>
-                <small>Ping Arduino controller</small>
-            </button>
-
-            <button class="action" onclick="send('STATUS')">
-                <div class="action-icon">⌘</div>
-                <b>System Status</b>
-                <small>Check hardware connection</small>
-            </button>
-
-            <button class="action" onclick="page('storage')">
-                <div class="action-icon">▣</div>
-                <b>Explore SD</b>
-                <small>Browse storage files</small>
-            </button>
-
-        </div>
-
-    </div>
-
-
-    <!-- CONNECTION PANEL -->
-    <div class="panel">
-
-        <div class="kicker">HARDWARE NETWORK</div>
-        <h3>Connected Devices</h3>
-
-        <div class="device-row">
-            <div class="device-icon">⌁</div>
-            <div class="device-info">
-                <b>HC-05 Bluetooth Module</b>
-                <small>Bluetooth Serial · 9600 baud</small>
-            </div>
-            <span id="btDeviceStatus" class="device-status">OFFLINE</span>
-        </div>
-
-        <div class="device-row">
-            <div class="device-icon">▤</div>
-            <div class="device-info">
-                <b>Arduino UNO R4 Minima</b>
-                <small>Main hardware controller</small>
-            </div>
-            <span class="device-status" id="arduinoStatus">UNKNOWN</span>
-        </div>
-
-        <div class="device-row">
-            <div class="device-icon">▣</div>
-            <div class="device-info">
-                <b>MicroSD Storage</b>
-                <small>SPI storage interface</small>
-            </div>
-            <span class="device-status" id="sdStatus">UNKNOWN</span>
-        </div>
-
-    </div>
-
-</section>
-
-
-<!-- SD CARD -->
-<section class="page hidden" id="storage">
-
-    <div class="panel">
-
-        <div class="panel-head">
-            <div>
-                <div class="kicker">STORAGE / EXTERNAL</div>
-                <h3>SD Card Explorer</h3>
-                <p>Browse and manage files on the connected card.</p>
-            </div>
-
-            <button class="secondary" onclick="refresh()">
-                ↻ Refresh
-            </button>
-        </div>
-
-        <div class="storage-banner">
-            <div class="storage-icon">▣</div>
-            <div>
-                <b>MICROSD STORAGE</b>
-                <small id="storageConnection">Waiting for Arduino connection</small>
-            </div>
-        </div>
-
-        <div class="file-toolbar">
-            <span>FILE NAME</span>
-            <span>OPERATIONS</span>
-        </div>
-
-        <div class="files" id="files">
-            <div class="empty">
-                Connect your Arduino to view SD-card files.
-            </div>
-        </div>
-
-        <div class="upload-area">
-            <div class="upload-icon">↑</div>
-            <h3>Transfer files to SD card</h3>
-            <p>Select a file from your phone to upload.</p>
-
-            <button class="primary" onclick="chooseUpload()">
-                Select File
-            </button>
-        </div>
-
-    </div>
-
-</section>
-
-
-<!-- LAPTOP -->
-<section class="page hidden" id="laptop">
-
-    <div class="hero">
+      <div class="welcome">
         <div>
-            <div class="kicker">REMOTE COMPUTER MANAGEMENT</div>
-            <h2>LAPTOP<br><span>CONTROL.</span></h2>
-            <p>
-                Manage approved laptop files and view computer
-                information through the laptop-side agent.
-            </p>
+          <span class="eyebrow">REMOTE CONTROL SYSTEM</span>
+          <h2>Your laptop.<br><span>Your command.</span></h2>
+          <p>Control your Windows laptop through your PocketAdmin hardware.</p>
         </div>
-        <div class="orb">PC</div>
-    </div>
+        <div class="hero-icon">⌘</div>
+      </div>
 
-    <div class="metrics">
+      <div class="section-heading">
+        <h3>CONTROL OVERVIEW</h3>
+        <span>DEVICE STATUS</span>
+      </div>
 
-        <article>
-            <div class="metric-top"><span>CPU USAGE</span></div>
-            <strong id="cpuValue">--</strong>
-            <small>Waiting for laptop agent</small>
-        </article>
-
-        <article>
-            <div class="metric-top"><span>RAM USAGE</span></div>
-            <strong id="ramValue">--</strong>
-            <small>Waiting for laptop agent</small>
-        </article>
-
-        <article>
-            <div class="metric-top"><span>DISK SPACE</span></div>
-            <strong id="diskValue">--</strong>
-            <small>Waiting for laptop agent</small>
-        </article>
-
-    </div>
-
-    <div class="panel">
-        <div class="kicker">COMPUTER ACCESS</div>
-        <h3>Laptop File Manager</h3>
-        <p>
-            Laptop file browsing and transfers require a separate
-            authenticated Windows agent. They are not controlled
-            by the Arduino Bluetooth connection.
-        </p>
-        <div class="empty">Laptop agent not connected.</div>
-    </div>
-
-</section>
-
-
-<!-- ACTIVITY -->
-<section class="page hidden" id="activity">
-
-    <div class="panel">
-
-        <div class="panel-head">
-            <div>
-                <div class="kicker">SYSTEM EVENTS</div>
-                <h3>Activity Terminal</h3>
-            </div>
-
-            <button class="secondary"
-            onclick="document.getElementById('logs').innerHTML=''">
-                Clear Logs
-            </button>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-top"><span>Bluetooth</span><span>◉</span></div>
+          <h2 id="btValue">OFFLINE</h2>
+          <small>HC-05 connection</small>
         </div>
 
-        <div class="logs" id="logs">
-            <div class="empty">Waiting for system activity...</div>
+        <div class="stat-card">
+          <div class="stat-top"><span>Controller</span><span>▣</span></div>
+          <h2>UNO R4</h2>
+          <small>Arduino HID controller</small>
         </div>
 
-    </div>
+        <div class="stat-card">
+          <div class="stat-top"><span>USB HID</span><span>⌨</span></div>
+          <h2>READY</h2>
+          <small>Keyboard and mouse firmware</small>
+        </div>
 
-</section>
+        <div class="stat-card">
+          <div class="stat-top"><span>Communication</span><span>↔</span></div>
+          <h2 id="commValue">IDLE</h2>
+          <small>Browser bridge unavailable</small>
+        </div>
+      </div>
 
+      <div class="section-heading">
+        <h3>QUICK CONTROLS</h3>
+        <span>COMMAND SHORTCUTS</span>
+      </div>
 
-<footer>
-    POCKETADMIN PRO / ADVANCED CONTROL INTERFACE
-    <span class="right">VERSION 2.0</span>
-</footer>
+      <div class="quick-grid">
+        <button class="control-card" data-command="LOCK">
+          <span class="control-icon">♙</span>
+          <b>Lock Laptop</b>
+          <small>Windows + L</small>
+        </button>
 
-</main>
+        <button class="control-card" data-command="TASK">
+          <span class="control-icon">▤</span>
+          <b>Task Manager</b>
+          <small>Ctrl + Shift + Esc</small>
+        </button>
+
+        <button class="control-card" data-command="SCREENSHOT">
+          <span class="control-icon">▣</span>
+          <b>Screenshot</b>
+          <small>Windows + PrtSc</small>
+        </button>
+
+        <button class="control-card" data-command="SWITCH">
+          <span class="control-icon">⇄</span>
+          <b>Switch Window</b>
+          <small>Alt + Tab</small>
+        </button>
+      </div>
+
+      <div class="bottom-grid">
+        <div class="panel">
+          <div class="panel-heading">
+            <h3>DEVICE INFORMATION</h3>
+            <span class="tag">HARDWARE</span>
+          </div>
+          <div class="info-row"><span>Controller</span><b>Arduino UNO R4 Minima</b></div>
+          <div class="info-row"><span>Bluetooth module</span><b>HC-05</b></div>
+          <div class="info-row"><span>Connection type</span><b>Bluetooth Classic</b></div>
+          <div class="info-row"><span>USB interface</span><b>Native HID</b></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-heading">
+            <h3>RECENT ACTIVITY</h3>
+            <span class="tag">LIVE LOG</span>
+          </div>
+          <div id="recentLogs" class="recent-logs">
+            <div class="log-line">System initialized.</div>
+            <div class="log-line">Dashboard loaded.</div>
+            <div class="log-line warning">Bluetooth bridge unavailable.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- KEYBOARD -->
+    <section class="page" id="keyboard">
+      <div class="section-heading"><h3>KEYBOARD SHORTCUTS</h3><span>WINDOWS INPUT</span></div>
+
+      <div class="shortcut-grid">
+        <button class="shortcut" data-command="LOCK"><b>Win + L</b><small>Lock screen</small></button>
+        <button class="shortcut" data-command="TASK"><b>Ctrl + Shift + Esc</b><small>Task Manager</small></button>
+        <button class="shortcut" data-command="RUN"><b>Win + R</b><small>Run dialog</small></button>
+        <button class="shortcut" data-command="EXPLORER"><b>Win + E</b><small>File Explorer</small></button>
+        <button class="shortcut" data-command="SWITCH"><b>Alt + Tab</b><small>Switch windows</small></button>
+        <button class="shortcut" data-command="DESKTOP"><b>Win + D</b><small>Show desktop</small></button>
+        <button class="shortcut" data-command="SCREENSHOT"><b>Win + PrtSc</b><small>Screenshot</small></button>
+        <button class="shortcut" data-command="SETTINGS"><b>Win + I</b><small>Settings</small></button>
+      </div>
+
+      <div class="panel">
+        <h3>TEXT INPUT</h3>
+        <p class="muted">Send typed text to the connected laptop when a compatible bridge is available.</p>
+        <textarea id="typingText" placeholder="Enter text to type on laptop..."></textarea>
+        <button class="primary-btn" id="typeBtn">SEND TEXT</button>
+      </div>
+    </section>
+
+    <!-- MOUSE -->
+    <section class="page" id="mouse">
+      <div class="section-heading"><h3>MOUSE CONTROL</h3><span>POINTER INTERFACE</span></div>
+
+      <div class="mouse-layout">
+        <div class="panel mouse-pad">
+          <h3>VIRTUAL TOUCHPAD</h3>
+          <div class="touch-area">
+            <span>TOUCHPAD</span>
+            <small>Pointer control requires a compatible bridge</small>
+          </div>
+          <div class="mouse-buttons">
+            <button data-command="LEFTCLICK">LEFT CLICK</button>
+            <button data-command="RIGHTCLICK">RIGHT CLICK</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>SCROLL CONTROL</h3>
+          <button class="scroll-btn" data-command="SCROLLUP">▲ SCROLL UP</button>
+          <button class="scroll-btn" data-command="SCROLLDOWN">▼ SCROLL DOWN</button>
+          <div class="divider"></div>
+          <h3>POINTER SPEED</h3>
+          <input type="range" min="1" max="10" value="5" id="mouseSpeed">
+          <p class="muted">Speed: <span id="speedValue">5</span></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- MEDIA -->
+    <section class="page" id="media">
+      <div class="section-heading"><h3>MEDIA CONTROL</h3><span>AUDIO INTERFACE</span></div>
+
+      <div class="panel media-panel">
+        <div class="music-icon">♫</div>
+        <h2>MEDIA CONTROLLER</h2>
+        <p class="muted">Control supported Windows media shortcuts.</p>
+        <div class="media-buttons">
+          <button data-command="PREVIOUS">|◀</button>
+          <button data-command="PLAYPAUSE" class="play-button">▶ / ❚❚</button>
+          <button data-command="NEXT">▶|</button>
+        </div>
+        <div class="volume-section">
+          <label>VOLUME CONTROL</label>
+          <div class="volume-buttons">
+            <button data-command="VOLDOWN">−</button>
+            <button data-command="MUTE">MUTE</button>
+            <button data-command="VOLUP">+</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- WINDOWS -->
+    <section class="page" id="windows">
+      <div class="section-heading"><h3>WINDOWS CONTROL</h3><span>SYSTEM SHORTCUTS</span></div>
+
+      <div class="quick-grid">
+        <button class="control-card" data-command="LOCK"><span class="control-icon">♙</span><b>Lock PC</b><small>Secure your session</small></button>
+        <button class="control-card" data-command="TASK"><span class="control-icon">▤</span><b>Task Manager</b><small>View processes</small></button>
+        <button class="control-card" data-command="EXPLORER"><span class="control-icon">▱</span><b>File Explorer</b><small>Open folders</small></button>
+        <button class="control-card" data-command="SETTINGS"><span class="control-icon">⚙</span><b>Settings</b><small>Windows settings</small></button>
+        <button class="control-card" data-command="DESKTOP"><span class="control-icon">▣</span><b>Desktop</b><small>Show desktop</small></button>
+        <button class="control-card" data-command="SWITCH"><span class="control-icon">⇄</span><b>Switch apps</b><small>Change window</small></button>
+      </div>
+
+      <div class="panel warning-panel">
+        <b>System power controls</b>
+        <p>Shutdown and restart are not included in this initial HID interface. They require deliberate confirmation and a compatible command implementation.</p>
+      </div>
+    </section>
+
+    <!-- TERMINAL -->
+    <section class="page" id="terminal">
+      <div class="section-heading"><h3>COMMAND TERMINAL</h3><span>COMMUNICATION LOG</span></div>
+      <div class="terminal">
+        <div class="terminal-head">
+          <span>POCKETADMIN TERMINAL</span>
+          <button id="clearLogs">CLEAR</button>
+        </div>
+        <div id="terminalOutput" class="terminal-output">
+          <div>POCKETADMIN PRO X [Version 3.0]</div>
+          <div>Dashboard engine initialized.</div>
+          <div class="terminal-warning">HC-05 browser connection is not available.</div>
+        </div>
+        <div class="terminal-input">
+          <span>PA-X &gt;</span>
+          <input id="terminalInput" placeholder="Enter a local interface command..." autocomplete="off">
+          <button id="terminalSend">SEND</button>
+        </div>
+      </div>
+      <p class="muted">This terminal currently records interface activity only. It does not send commands to Windows.</p>
+    </section>
+
+    <footer>
+      POCKETADMIN PRO X <span>•</span> BLUETOOTH HID CONTROL INTERFACE
+    </footer>
+
+  </main>
 </div>
 
-<script src="script.js"></script>
+<div class="toast" id="toast"></div>
 
+<script src="script.js"></script>
 </body>
 </html>
