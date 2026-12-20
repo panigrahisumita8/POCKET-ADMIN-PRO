@@ -1,301 +1,364 @@
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>PocketAdmin Pro X</title>
-  <link rel="stylesheet" href="style.css">
-</head>
-<body>
+const pages = {
+  dashboard: "Dashboard",
+  keyboard: "Keyboard Control",
+  mouse: "Mouse Control",
+  media: "Media Control",
+  windows: "Windows Control",
+  terminal: "Command Terminal"
+};
 
-<div class="app">
+const terminalOutput = document.getElementById("terminalOutput");
+const recentLogs = document.getElementById("recentLogs");
+const toast = document.getElementById("toast");
 
-  <aside class="sidebar">
-    <div class="brand">
-      <div class="brand-icon">P</div>
-      <div>
-        <h2>POCKETADMIN</h2>
-        <small>PRO X CONTROL</small>
-      </div>
-    </div>
+let toastTimer;
+let port = null;
+let writer = null;
+let reader = null;
+let readLoopRunning = false;
+let disconnecting = false;
 
-    <div class="nav-label">WORKSPACE</div>
+// LOGGING
 
-    <button class="nav active" data-page="dashboard">
-      <span>▦</span> Dashboard
-    </button>
-    <button class="nav" data-page="keyboard">
-      <span>⌨</span> Keyboard
-    </button>
-    <button class="nav" data-page="mouse">
-      <span>↖</span> Mouse Control
-    </button>
-    <button class="nav" data-page="media">
-      <span>♫</span> Media Control
-    </button>
-    <button class="nav" data-page="windows">
-      <span>▣</span> Windows Control
-    </button>
-    <button class="nav" data-page="terminal">
-      <span>⌘</span> Terminal
-    </button>
+function log(message, type = "") {
+  const time = new Date().toLocaleTimeString();
 
-    <div class="sidebar-bottom">
-      <div class="connection-mini">
-        <span class="dot"></span>
-        <div>
-          <b>Bluetooth</b>
-          <small id="sideStatus">Not connected</small>
-        </div>
-      </div>
-      <small class="version">POCKETADMIN PRO X · v3.0</small>
-    </div>
-  </aside>
+  const line = document.createElement("div");
+  line.textContent = `[${time}] ${message}`;
+  if (type) line.className = type;
 
-  <main class="main">
+  terminalOutput.appendChild(line);
+  terminalOutput.scrollTop = terminalOutput.scrollHeight;
 
-    <header class="topbar">
-      <div>
-        <div class="breadcrumb">POCKETADMIN / <span id="currentPage">DASHBOARD</span></div>
-        <h1 id="pageTitle">Dashboard</h1>
-      </div>
+  const recent = document.createElement("div");
+  recent.textContent = message;
+  if (type) recent.className = type;
 
-      <div class="top-actions">
-        <span class="status-pill">
-          <span class="dot"></span>
-          <span id="connectionText">OFFLINE</span>
-        </span>
-        <button class="connect-btn" id="connectBtn">CONNECT DEVICE</button>
-      </div>
-    </header>
+  recentLogs.prepend(recent);
 
-    <!-- DASHBOARD -->
-    <section class="page active" id="dashboard">
+  while (recentLogs.children.length > 5) {
+    recentLogs.lastElementChild.remove();
+  }
+}
 
-      <div class="welcome">
-        <div>
-          <span class="eyebrow">REMOTE CONTROL SYSTEM</span>
-          <h2>Your laptop.<br><span>Your command.</span></h2>
-          <p>Control your Windows laptop through your PocketAdmin hardware.</p>
-        </div>
-        <div class="hero-icon">⌘</div>
-      </div>
+function showToast(message) {
+  toast.textContent = message;
+  toast.classList.add("show");
 
-      <div class="section-heading">
-        <h3>CONTROL OVERVIEW</h3>
-        <span>DEVICE STATUS</span>
-      </div>
+  clearTimeout(toastTimer);
 
-      <div class="stats-grid">
-        <div class="stat-card">
-          <div class="stat-top"><span>Bluetooth</span><span>◉</span></div>
-          <h2 id="btValue">OFFLINE</h2>
-          <small>HC-05 connection</small>
-        </div>
+  toastTimer = setTimeout(() => {
+    toast.classList.remove("show");
+  }, 3000);
+}
 
-        <div class="stat-card">
-          <div class="stat-top"><span>Controller</span><span>▣</span></div>
-          <h2>UNO R4</h2>
-          <small>Arduino HID controller</small>
-        </div>
+// CONNECTION STATUS
 
-        <div class="stat-card">
-          <div class="stat-top"><span>USB HID</span><span>⌨</span></div>
-          <h2>READY</h2>
-          <small>Keyboard and mouse firmware</small>
-        </div>
+function updateConnectionStatus(connected) {
+  const button = document.getElementById("connectBtn");
 
-        <div class="stat-card">
-          <div class="stat-top"><span>Communication</span><span>↔</span></div>
-          <h2 id="commValue">IDLE</h2>
-          <small>Browser bridge unavailable</small>
-        </div>
-      </div>
+  if (button) {
+    button.textContent = connected ? "DISCONNECT" : "CONNECT DEVICE";
+  }
 
-      <div class="section-heading">
-        <h3>QUICK CONTROLS</h3>
-        <span>COMMAND SHORTCUTS</span>
-      </div>
+  const elements = [
+    "connectionText",
+    "sideStatus",
+    "btValue",
+    "commValue"
+  ];
 
-      <div class="quick-grid">
-        <button class="control-card" data-command="LOCK">
-          <span class="control-icon">♙</span>
-          <b>Lock Laptop</b>
-          <small>Windows + L</small>
-        </button>
+  const values = [
+    connected ? "ONLINE" : "OFFLINE",
+    connected ? "Connected" : "Not connected",
+    connected ? "ONLINE" : "OFFLINE",
+    connected ? "ACTIVE" : "IDLE"
+  ];
 
-        <button class="control-card" data-command="TASK">
-          <span class="control-icon">▤</span>
-          <b>Task Manager</b>
-          <small>Ctrl + Shift + Esc</small>
-        </button>
+  elements.forEach((id, index) => {
+    const element = document.getElementById(id);
+    if (element) element.textContent = values[index];
+  });
+}
 
-        <button class="control-card" data-command="SCREENSHOT">
-          <span class="control-icon">▣</span>
-          <b>Screenshot</b>
-          <small>Windows + PrtSc</small>
-        </button>
+// PAGE NAVIGATION
 
-        <button class="control-card" data-command="SWITCH">
-          <span class="control-icon">⇄</span>
-          <b>Switch Window</b>
-          <small>Alt + Tab</small>
-        </button>
-      </div>
+document.querySelectorAll(".nav").forEach(button => {
+  button.addEventListener("click", () => {
+    const target = button.dataset.page;
 
-      <div class="bottom-grid">
-        <div class="panel">
-          <div class="panel-heading">
-            <h3>DEVICE INFORMATION</h3>
-            <span class="tag">HARDWARE</span>
-          </div>
-          <div class="info-row"><span>Controller</span><b>Arduino UNO R4 Minima</b></div>
-          <div class="info-row"><span>Bluetooth module</span><b>HC-05</b></div>
-          <div class="info-row"><span>Connection type</span><b>Bluetooth Classic</b></div>
-          <div class="info-row"><span>USB interface</span><b>Native HID</b></div>
-        </div>
+    if (!pages[target]) return;
 
-        <div class="panel">
-          <div class="panel-heading">
-            <h3>RECENT ACTIVITY</h3>
-            <span class="tag">LIVE LOG</span>
-          </div>
-          <div id="recentLogs" class="recent-logs">
-            <div class="log-line">System initialized.</div>
-            <div class="log-line">Dashboard loaded.</div>
-            <div class="log-line warning">Bluetooth bridge unavailable.</div>
-          </div>
-        </div>
-      </div>
-    </section>
+    document.querySelectorAll(".nav").forEach(nav =>
+      nav.classList.remove("active")
+    );
 
-    <!-- KEYBOARD -->
-    <section class="page" id="keyboard">
-      <div class="section-heading"><h3>KEYBOARD SHORTCUTS</h3><span>WINDOWS INPUT</span></div>
+    document.querySelectorAll(".page").forEach(page =>
+      page.classList.remove("active")
+    );
 
-      <div class="shortcut-grid">
-        <button class="shortcut" data-command="LOCK"><b>Win + L</b><small>Lock screen</small></button>
-        <button class="shortcut" data-command="TASK"><b>Ctrl + Shift + Esc</b><small>Task Manager</small></button>
-        <button class="shortcut" data-command="RUN"><b>Win + R</b><small>Run dialog</small></button>
-        <button class="shortcut" data-command="EXPLORER"><b>Win + E</b><small>File Explorer</small></button>
-        <button class="shortcut" data-command="SWITCH"><b>Alt + Tab</b><small>Switch windows</small></button>
-        <button class="shortcut" data-command="DESKTOP"><b>Win + D</b><small>Show desktop</small></button>
-        <button class="shortcut" data-command="SCREENSHOT"><b>Win + PrtSc</b><small>Screenshot</small></button>
-        <button class="shortcut" data-command="SETTINGS"><b>Win + I</b><small>Settings</small></button>
-      </div>
+    button.classList.add("active");
+    document.getElementById(target).classList.add("active");
 
-      <div class="panel">
-        <h3>TEXT INPUT</h3>
-        <p class="muted">Send typed text to the connected laptop when a compatible bridge is available.</p>
-        <textarea id="typingText" placeholder="Enter text to type on laptop..."></textarea>
-        <button class="primary-btn" id="typeBtn">SEND TEXT</button>
-      </div>
-    </section>
+    document.getElementById("pageTitle").textContent = pages[target];
+    document.getElementById("currentPage").textContent =
+      pages[target].toUpperCase();
 
-    <!-- MOUSE -->
-    <section class="page" id="mouse">
-      <div class="section-heading"><h3>MOUSE CONTROL</h3><span>POINTER INTERFACE</span></div>
+    log(`Opened ${pages[target]} page.`);
+  });
+});
 
-      <div class="mouse-layout">
-        <div class="panel mouse-pad">
-          <h3>VIRTUAL TOUCHPAD</h3>
-          <div class="touch-area">
-            <span>TOUCHPAD</span>
-            <small>Pointer control requires a compatible bridge</small>
-          </div>
-          <div class="mouse-buttons">
-            <button data-command="LEFTCLICK">LEFT CLICK</button>
-            <button data-command="RIGHTCLICK">RIGHT CLICK</button>
-          </div>
-        </div>
+// BLUETOOTH CONNECTION
 
-        <div class="panel">
-          <h3>SCROLL CONTROL</h3>
-          <button class="scroll-btn" data-command="SCROLLUP">▲ SCROLL UP</button>
-          <button class="scroll-btn" data-command="SCROLLDOWN">▼ SCROLL DOWN</button>
-          <div class="divider"></div>
-          <h3>POINTER SPEED</h3>
-          <input type="range" min="1" max="10" value="5" id="mouseSpeed">
-          <p class="muted">Speed: <span id="speedValue">5</span></p>
-        </div>
-      </div>
-    </section>
+async function connectBluetooth() {
+  if (!("serial" in navigator)) {
+    showToast("Web Serial API unavailable in this browser.");
+    log("Web Serial API unavailable.", "terminal-warning");
+    return;
+  }
 
-    <!-- MEDIA -->
-    <section class="page" id="media">
-      <div class="section-heading"><h3>MEDIA CONTROL</h3><span>AUDIO INTERFACE</span></div>
+  if (!window.isSecureContext) {
+    showToast("HTTPS connection required.");
+    log("Secure HTTPS context required.", "terminal-warning");
+    return;
+  }
 
-      <div class="panel media-panel">
-        <div class="music-icon">♫</div>
-        <h2>MEDIA CONTROLLER</h2>
-        <p class="muted">Control supported Windows media shortcuts.</p>
-        <div class="media-buttons">
-          <button data-command="PREVIOUS">|◀</button>
-          <button data-command="PLAYPAUSE" class="play-button">▶ / ❚❚</button>
-          <button data-command="NEXT">▶|</button>
-        </div>
-        <div class="volume-section">
-          <label>VOLUME CONTROL</label>
-          <div class="volume-buttons">
-            <button data-command="VOLDOWN">−</button>
-            <button data-command="MUTE">MUTE</button>
-            <button data-command="VOLUP">+</button>
-          </div>
-        </div>
-      </div>
-    </section>
+  try {
+    log("Opening Bluetooth serial device picker...");
 
-    <!-- WINDOWS -->
-    <section class="page" id="windows">
-      <div class="section-heading"><h3>WINDOWS CONTROL</h3><span>SYSTEM SHORTCUTS</span></div>
+    // User must select the HC-05 from the browser picker.
+    port = await navigator.serial.requestPort();
 
-      <div class="quick-grid">
-        <button class="control-card" data-command="LOCK"><span class="control-icon">♙</span><b>Lock PC</b><small>Secure your session</small></button>
-        <button class="control-card" data-command="TASK"><span class="control-icon">▤</span><b>Task Manager</b><small>View processes</small></button>
-        <button class="control-card" data-command="EXPLORER"><span class="control-icon">▱</span><b>File Explorer</b><small>Open folders</small></button>
-        <button class="control-card" data-command="SETTINGS"><span class="control-icon">⚙</span><b>Settings</b><small>Windows settings</small></button>
-        <button class="control-card" data-command="DESKTOP"><span class="control-icon">▣</span><b>Desktop</b><small>Show desktop</small></button>
-        <button class="control-card" data-command="SWITCH"><span class="control-icon">⇄</span><b>Switch apps</b><small>Change window</small></button>
-      </div>
+    log("Bluetooth device selected. Opening serial port...");
 
-      <div class="panel warning-panel">
-        <b>System power controls</b>
-        <p>Shutdown and restart are not included in this initial HID interface. They require deliberate confirmation and a compatible command implementation.</p>
-      </div>
-    </section>
+    await port.open({
+      baudRate: 9600
+    });
 
-    <!-- TERMINAL -->
-    <section class="page" id="terminal">
-      <div class="section-heading"><h3>COMMAND TERMINAL</h3><span>COMMUNICATION LOG</span></div>
-      <div class="terminal">
-        <div class="terminal-head">
-          <span>POCKETADMIN TERMINAL</span>
-          <button id="clearLogs">CLEAR</button>
-        </div>
-        <div id="terminalOutput" class="terminal-output">
-          <div>POCKETADMIN PRO X [Version 3.0]</div>
-          <div>Dashboard engine initialized.</div>
-          <div class="terminal-warning">HC-05 browser connection is not available.</div>
-        </div>
-        <div class="terminal-input">
-          <span>PA-X &gt;</span>
-          <input id="terminalInput" placeholder="Enter a local interface command..." autocomplete="off">
-          <button id="terminalSend">SEND</button>
-        </div>
-      </div>
-      <p class="muted">This terminal currently records interface activity only. It does not send commands to Windows.</p>
-    </section>
+    if (!port.writable) {
+      throw new Error("Serial output is unavailable.");
+    }
 
-    <footer>
-      POCKETADMIN PRO X <span>•</span> BLUETOOTH HID CONTROL INTERFACE
-    </footer>
+    writer = port.writable.getWriter();
 
-  </main>
-</div>
+    updateConnectionStatus(true);
 
-<div class="toast" id="toast"></div>
+    log("Serial connection opened at 9600 baud.", "terminal-success");
+    showToast("Device connected!");
 
-<script src="script.js?v=4"></script>
-</body>
-</html>
+    startReadLoop();
+
+    port.addEventListener("disconnect", handleDeviceDisconnect);
+
+  } catch (error) {
+    log(
+      `Connection failed: ${error.name}: ${error.message}`,
+      "terminal-warning"
+    );
+
+    showToast(`${error.name}: ${error.message}`);
+
+    if (port && !port.readable) {
+      port = null;
+    }
+
+    updateConnectionStatus(false);
+  }
+}
+
+// RECEIVE ARDUINO DATA
+
+async function startReadLoop() {
+  if (!port || !port.readable || readLoopRunning) return;
+
+  readLoopRunning = true;
+
+  try {
+    reader = port.readable.getReader();
+
+    const decoder = new TextDecoder();
+
+    while (true) {
+      const { value, done } = await reader.read();
+
+      if (done) break;
+
+      if (value) {
+        log("Arduino: " + decoder.decode(value));
+      }
+    }
+
+  } catch (error) {
+    if (!disconnecting) {
+      log("Read error: " + error.message, "terminal-warning");
+    }
+
+  } finally {
+    if (reader) {
+      reader.releaseLock();
+      reader = null;
+    }
+
+    readLoopRunning = false;
+  }
+}
+
+// DEVICE DISCONNECT EVENT
+
+function handleDeviceDisconnect() {
+  writer = null;
+  port = null;
+
+  updateConnectionStatus(false);
+
+  log("Bluetooth device disconnected.", "terminal-warning");
+  showToast("Bluetooth disconnected.");
+}
+
+// DISCONNECT
+
+async function disconnectBluetooth() {
+  disconnecting = true;
+
+  try {
+    if (reader) {
+      await reader.cancel();
+    }
+
+    if (writer) {
+      writer.releaseLock();
+      writer = null;
+    }
+
+    if (port) {
+      await port.close();
+      port = null;
+    }
+
+    log("Bluetooth disconnected.");
+    showToast("Bluetooth disconnected.");
+
+  } catch (error) {
+    log("Disconnect error: " + error.message, "terminal-warning");
+
+  } finally {
+    updateConnectionStatus(false);
+    disconnecting = false;
+  }
+}
+
+// CONNECT BUTTON
+
+document.getElementById("connectBtn").addEventListener("click", () => {
+  if (port && writer) {
+    disconnectBluetooth();
+  } else {
+    connectBluetooth();
+  }
+});
+
+// COMMAND TRANSMISSION
+
+async function sendCommand(command) {
+  if (!writer) {
+    showToast("Connect HC-05 first.");
+    log(`Not sent: ${command}`, "terminal-warning");
+    return;
+  }
+
+  try {
+    const data = new TextEncoder().encode(command + "\n");
+
+    await writer.write(data);
+
+    log(`Sent: ${command}`, "terminal-success");
+
+  } catch (error) {
+    log("Transmission error: " + error.message, "terminal-warning");
+    showToast("Command transmission failed.");
+  }
+}
+
+// DASHBOARD BUTTONS
+
+document.querySelectorAll("[data-command]").forEach(button => {
+  button.addEventListener("click", () => {
+    sendCommand(button.dataset.command);
+  });
+});
+
+// TEXT INPUT
+
+document.getElementById("typeBtn").addEventListener("click", () => {
+  const text = document.getElementById("typingText").value;
+
+  if (!text.trim()) {
+    showToast("Enter some text first.");
+    return;
+  }
+
+  sendCommand("TYPE:" + text);
+});
+
+// MOUSE SPEED
+
+document.getElementById("mouseSpeed").addEventListener("input", event => {
+  document.getElementById("speedValue").textContent = event.target.value;
+});
+
+// TERMINAL
+
+function terminalCommand() {
+  const input = document.getElementById("terminalInput");
+  const command = input.value.trim();
+
+  if (!command) return;
+
+  input.value = "";
+
+  const lower = command.toLowerCase();
+
+  if (lower === "help") {
+    log("Local commands: help, status, clear");
+  } else if (lower === "status") {
+    log(port && writer
+      ? "Bluetooth connection active."
+      : "Bluetooth disconnected."
+    );
+  } else if (lower === "clear") {
+    terminalOutput.innerHTML = "";
+    log("Terminal cleared.");
+  } else {
+    sendCommand(command);
+  }
+}
+
+document.getElementById("terminalSend").addEventListener(
+  "click",
+  terminalCommand
+);
+
+document.getElementById("terminalInput").addEventListener(
+  "keydown",
+  event => {
+    if (event.key === "Enter") {
+      terminalCommand();
+    }
+  }
+);
+
+// CLEAR LOGS
+
+document.getElementById("clearLogs").addEventListener("click", () => {
+  terminalOutput.innerHTML = "";
+  log("Terminal cleared.");
+});
+
+// INITIALIZATION
+
+updateConnectionStatus(false);
+
+log("PocketAdmin Pro X interface loaded.");
+log("Arduino UNO R4 Minima profile selected.");
+log("Web Serial Bluetooth interface initialized.");
